@@ -1,6 +1,7 @@
 // Lógica de pagos y vencimientos: mismo comportamiento que la app Android (NextPayments, MsiProjection y
 // BalanceCheck). Funciones puras sobre fechas ISO "YYYY-MM-DD" para poder probarlas sin navegador.
 import type { Estimate, MsiInstallment, PayStatus } from "./data";
+import { parseAmount } from "./transactions.ts";
 
 /** Último día de la primera quincena: lo que vence del 1 al 15 va en la 1ª, el resto en la 2ª. */
 export const QUINCENA_SPLIT_DAY = 15;
@@ -186,4 +187,10 @@ export function balanceMessage(c: BalanceComparison, money: (n: number) => strin
     default:
       return `La app suma ${money(-c.diff)} de más: puede haber un cargo duplicado o una devolución sin descontar.`;
   }
+}
+
+/** Saldo que teclea la persona; acepta 0 (tarjeta liquidada), que un monto de gasto no acepta. */
+export function parseBankBalance(text: string): number | null {
+  const cleaned = text.replace(/[$,\s]/g, "");
+  return /^0+(\.0+)?$/.test(cleaned) ? 0 : parseAmount(text);
 }

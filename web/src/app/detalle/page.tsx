@@ -1,0 +1,125 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
+import { useFinance } from "@/components/Shell";
+import { Card, fieldClass, primaryButton, Stat } from "@/components/ui";
+import { cardAccent, cardLabel } from "@/lib/cards";
+import { dayLabel, mxn, todayIso } from "@/lib/format";
+import { balanceMessage, compareBalance, debtTotal, parseBankBalance } from "@/lib/plan";
+import { supabase } from "@/lib/supabase";
+
+export default function DetallePage() {
+  return (
+    <Suspense>
+      <Detalle />
+    </Suspense>
+  );
+}
+
+function Detalle() {
+  const router = useRouter();
+  const id = useSearchParams().get("card");
+  const { finance, uid, reload } = useFinance();
+  const card = finance.cards.find((c) => c.id === id);
+  const [bank, setBank] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!card) return <p className="text-muted">No se encontró la tarjeta.</p>;
+
+  const mine = card.owner_id === uid;
+  const debit = card.kind === "debit";
+  const estimate = finance.estimates[card.id];
+  const debt = debtTotal(estimate, finance.payStatus[card.id]);
+  const check = finance.balanceChecks[card.id];
+  const since = new Date();
+  since.setMonth(since.getMonth() - 2);
+  const movements = finance.txs.filter((t) => t.card_id === card.id && t.occurred_at.slice(0, 10) >= since.toISOString().slice(0, 10));
+
+  async function reconcileBank(event: FormEvent) {
+    event.preventDefault();
+    const value = parseBankBalance(bank);
+    if (value === null) return setError("Escribe el saldo que muestra el banco (puede ser 0)");
+    setBusy(true);
+    setError(null);
+    const household_id = finance.members.find((m) => m.user_id === uid)!.household_id;
+    const { data, error: failed } = await supabase.from("card_balance_checks")
+      .insert({ household_id, owner_id: uid, card_id: card!.id, bank_balance: value, checked_on: todayIso() }).select("id");
+    setBusy(false);
+    if (failed || !data?.length) return setError("No se pudo guardar. Intenta otra vez.");
+    setBank("");
+    reload();
+  }
+
+  return (
+    <div className="mx-auto max-w-md">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/tarjetas"))} className="py-2 font-semibold text-accent">Volver</button>
+        <h1 className="truncate text-lg font-bold">{card.name}</h1>
+        {mine ? <Link href={`/tarjeta?id=${card.id}`} className="py-2 font-semibold text-accent">Editar</Link> : <span className="w-12" />}
+      </div>
+
+      <Card className="!p-4" style={{ borderTop: `6px solid ${cardAccent(card)}` }}>
+        <p className="text-muted">{cardLabel(card)}</p>
+        {debit ? (
+          <p className="mt-2">Tarjeta de débito: no tiene corte, pago ni límite.</p>
+        ) : (
+          <>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Stat label="Debes en total" value={mxn(debt)} />
+              <Stat label="Disponible" value={mxn(Math.max(card.credit_limit - debt, 0))} />
+            </div>
+            <p className="mt-3 text-sm font-semibold">
+              Corte día {card.cutoff_day} · Pago día {card.due_day}{card.has_cashback ? " · Cashback" : ""}
+            </p>
+          </>
+        )}
+        {card.alt_last4?.length ? <p className="mt-2 text-sm text-muted">También aparece como: {card.alt_last4.map((x) => `•••• ${x}`).join(", ")}</p> : null}
+        {card.frozen ? <p className="mt-2 text-sm text-muted">Congelada: no se ofrece al registrar gastos.</p> : null}
+      </Card>
+
+      {mine && !debit ? (
+        <>
+          <div className="mt-3 flex gap-2">
+            {finance.payStatus[card.id] ? <Link href={`/pagar?card=${card.id}`} className={`${primaryButton} flex-1 text-center`}>Pagar tarjeta</Link> : null}
+            <Link href="/estado" className="flex-1 rounded-full border border-line bg-card py-3 text-center font-semibold">Subir estado</Link>
+          </div>
+          <Card className="mt-3 !p-4">
+            {check ? (
+              <p className="text-sm">
+                Banco {mxn(check.bank_balance)} ({dayLabel(check.checked_on)}) · la app suma {mxn(debt)}.{" "}
+                {balanceMessage(compareBalance(debt, check.bank_balance), mxn)}
+              </p>
+            ) : null}
+            <form onSubmit={reconcileBank} noValidate className="mt-2 flex flex-col gap-2">
+              <label className="text-sm font-semibold">
+                {check ? "Volver a conciliar" : "Conciliar con el banco"}
+                <input className={`${fieldClass} mt-1`} inputMode="decimal" placeholder="Saldo utilizado hoy" value={bank}
+                  onChange={(e) => { setBank(e.target.value); setError(null); }} />
+              </label>
+              {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+              <button disabled={busy} className="rounded-full border border-line bg-card py-3 font-semibold">Comparar y guardar</button>
+            </form>
+          </Card>
+        </>
+      ) : null}
+
+      <h2 className="mb-2 mt-6 text-xs font-bold tracking-[0.08em] text-muted">MOVIMIENTOS</h2>
+      {movements.length === 0 ? <p className="text-muted">Sin movimientos en los últimos meses.</p> : null}
+      <div className="flex flex-col gap-2">
+        {movements.map((t) => (
+          <Link key={t.id} href={`/gasto?id=${t.id}`}>
+            <Card className="flex items-center justify-between gap-3 !p-3.5">
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{t.merchant}</span>
+                <span className="block text-xs text-muted">{dayLabel(t.occurred_at.slice(0, 10))}</span>
+              </span>
+              <span className="shrink-0 font-semibold">{mxn(t.amount)}</span>
+            </Card>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}

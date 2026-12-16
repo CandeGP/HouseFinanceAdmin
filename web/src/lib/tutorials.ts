@@ -59,6 +59,16 @@ export const TUTORIALS = [
     ],
   },
   {
+    title: "Importar un estado de cuenta",
+    summary: "Trae los cargos de tu PDF y evita duplicados.",
+    steps: [
+      "Ve a Tarjetas y toca Subir estado de cuenta.",
+      "Elige el PDF original del banco y revisa a qué tarjeta pertenece.",
+      "Revisa los cargos que faltan; desmarca los que no quieras.",
+      "Toca Importar. Lo que ya tenías registrado no se duplica.",
+    ],
+  },
+  {
     title: "Compras a meses",
     summary: "Mira cuánto pagarás de mensualidades.",
     steps: [

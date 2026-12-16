@@ -35,6 +35,9 @@ export default function Tarjetas() {
     <>
       <PageTitle title="Tarjetas" subtitle="Ciclo actual, fecha de pago y uso del límite." />
       <Link href="/tarjeta" className={`${primaryButton} mb-4 block text-center md:inline-block md:px-8`}>Agregar tarjeta</Link>
+      <Link href="/estado" className="mb-4 block rounded-full border border-line bg-card py-3 text-center font-semibold md:ml-3 md:inline-block md:px-8">
+        Subir estado de cuenta
+      </Link>
 
       <section className="grid gap-6 md:grid-cols-2">
         {cards.map((card) => {
@@ -43,7 +46,9 @@ export default function Tarjetas() {
             <Card key={card.id} style={{ borderTop: `6px solid ${cardAccent(card)}` }}>
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-2xl font-semibold tracking-[-0.03em]">{card.name}</h2>
+                  <h2 className="text-2xl font-semibold tracking-[-0.03em]">
+                    <Link href={`/detalle?card=${card.id}`}>{card.name} <span aria-hidden className="text-muted">›</span></Link>
+                  </h2>
                   <p className="text-muted">{cardLabel(card)}</p>
                 </div>
                 <div className="flex gap-2">

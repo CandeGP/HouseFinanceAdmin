@@ -19,6 +19,8 @@ export interface Card {
   frozen: boolean;
   kind: "credit" | "debit";
   brand: string | null;
+  /** Otros «últimos 4» con los que aparece: digital, virtual o Wallet. */
+  alt_last4: string[];
 }
 
 export interface Tx {
@@ -132,7 +134,7 @@ export async function loadFinance(): Promise<Finance> {
     supabase.from("members").select("user_id,display_name,household_id,role"),
     supabase
       .from("cards")
-      .select("id,owner_id,name,bank,last4,color,monthly_budget,has_cashback,credit_limit,cutoff_day,due_day,frozen,kind,brand")
+      .select("id,owner_id,name,bank,last4,color,monthly_budget,has_cashback,credit_limit,cutoff_day,due_day,frozen,kind,brand,alt_last4")
       .eq("archived", false),
     supabase.from("categories").select("id,name,icon").order("name"),
     supabase

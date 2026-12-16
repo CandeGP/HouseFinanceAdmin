@@ -64,7 +64,7 @@ function Setup() {
 }
 
 // Pantallas de captura: sin barra inferior ni «Míos | Ambos».
-const FORMS = ["/gasto", "/pago", "/tarjeta", "/pagar"];
+const FORMS = ["/gasto", "/pago", "/tarjeta", "/pagar", "/detalle", "/estado"];
 
 const LINKS = [
   { href: "/", label: "Resumen" },
