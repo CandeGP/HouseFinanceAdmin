@@ -253,12 +253,9 @@ private fun GoogleGlyph(size: androidx.compose.ui.unit.Dp) {
     }
 }
 
-/**
- * Lugar reservado para «Continuar con Google». Todavía no hace nada: el inicio de sesión con Google llegará
- * después, y así el diseño ya lo trae.
- */
+/** «Continuar con Google». Con [onClick] nulo (compilación sin ID de cliente) se ve como «Próximamente». */
 @Composable
-fun GoogleSignInPlaceholder(modifier: Modifier = Modifier) {
+fun GoogleSignInSection(onClick: (() -> Unit)?, enabled: Boolean, modifier: Modifier = Modifier) {
     val tokens = AppTheme.tokens
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -271,7 +268,10 @@ fun GoogleSignInPlaceholder(modifier: Modifier = Modifier) {
             HorizontalDivider(Modifier.weight(1f), color = tokens.glassBorder)
         }
         Surface(
-            modifier = Modifier.fillMaxWidth().height(56.dp).alpha(0.9f).semantics { disabled() },
+            modifier = Modifier.fillMaxWidth().height(56.dp).then(
+                if (onClick == null) Modifier.alpha(0.9f).semantics { disabled() }
+                else Modifier.clip(ButtonShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            ),
             shape = ButtonShape,
             color = tokens.glass,
             border = BorderStroke(1.dp, tokens.glassBorder),
@@ -281,7 +281,7 @@ fun GoogleSignInPlaceholder(modifier: Modifier = Modifier) {
                     GoogleGlyph(20.dp)
                     Text("Google", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
-                Text(
+                if (onClick == null) Text(
                     "Próximamente",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,

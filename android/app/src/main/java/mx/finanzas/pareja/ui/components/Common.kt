@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.verticalScroll
@@ -42,6 +43,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import mx.finanzas.pareja.ui.AppTheme
 import mx.finanzas.pareja.ui.dashboard.Scope
+
+/** Hogar de una sola persona: se ocultan «Míos | Ambos» y los textos que dan por hecho que hay pareja. */
+val LocalSolo = staticCompositionLocalOf { false }
 
 /** Alternador "Míos | Ambos" (la vista de ambos es de solo lectura para lo ajeno). */
 @Composable

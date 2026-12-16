@@ -15,6 +15,8 @@ interface FinanceContext {
   finance: Finance;
   uid: string;
   scope: Scope;
+  /** Hogar de una sola persona: sin «Míos | Ambos» ni textos de pareja. */
+  solo: boolean;
   reload: () => void;
 }
 
@@ -76,6 +78,15 @@ function Login() {
     setBusy(false);
   }
 
+  async function google() {
+    setError(null);
+    const { error: failed } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: window.location.origin },
+    });
+    if (failed) setError("No se pudo entrar con Google. Intenta otra vez.");
+  }
+
   return (
     <Centered>
       <h1 className="text-[44px] font-bold leading-[0.95] tracking-[-0.05em] [word-spacing:0.08em]">Finanzas en pareja</h1>
@@ -88,6 +99,11 @@ function Login() {
         {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
         <button className={primaryButton} disabled={busy}>{busy ? "Entrando…" : "Entrar"}</button>
       </form>
+      {process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "true" ? (
+        <button onClick={google} className="rounded-full border border-line bg-card px-4 py-3 font-semibold shadow-btn">
+          Continuar con Google
+        </button>
+      ) : null}
     </Centered>
   );
 }
@@ -110,6 +126,8 @@ function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
     loadFinance().then(setFinance).catch((e: Error) => setError(e.message));
   }, []);
   useEffect(reload, [reload]);
+  const household = finance?.members.find((m) => m.user_id === uid)?.household_id;
+  const solo = finance ? finance.members.filter((m) => m.household_id === household).length < 2 : false;
 
   return (
     <div className="mx-auto max-w-[1200px] px-4 pb-16 sm:px-6">
@@ -123,14 +141,16 @@ function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
           ))}
         </div>
         <div className="flex items-center gap-3">
-          <div className="flex rounded-full bg-mist p-1 text-sm font-semibold">
-            {(["mine", "both"] as const).map((value) => (
-              <button key={value} onClick={() => setScope(value)}
-                className={`rounded-full px-3 py-1 ${scope === value ? "bg-card shadow-btn" : "text-muted"}`}>
-                {value === "mine" ? "Míos" : "Ambos"}
-              </button>
-            ))}
-          </div>
+          {solo ? null : (
+            <div className="flex rounded-full bg-mist p-1 text-sm font-semibold">
+              {(["mine", "both"] as const).map((value) => (
+                <button key={value} onClick={() => setScope(value)}
+                  className={`rounded-full px-3 py-1 ${scope === value ? "bg-card shadow-btn" : "text-muted"}`}>
+                  {value === "mine" ? "Míos" : "Ambos"}
+                </button>
+              ))}
+            </div>
+          )}
           <button onClick={() => supabase.auth.signOut()} className="text-sm font-semibold text-muted">Salir</button>
         </div>
       </nav>
@@ -142,8 +162,16 @@ function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
             <p className="mt-1 text-muted">{error}</p>
             <button className={`${primaryButton} mt-4`} onClick={reload}>Reintentar</button>
           </Card>
+        ) : finance && !household ? (
+          <Card>
+            <p className="font-semibold">Esta cuenta todavía no tiene hogar</p>
+            <p className="mt-1 text-muted">
+              Créalo o únete con un código desde la app de Android. Si ya tenías uno, sal y entra con el correo de siempre.
+            </p>
+            <button className={`${primaryButton} mt-4`} onClick={() => supabase.auth.signOut()}>Salir</button>
+          </Card>
         ) : finance ? (
-          <Ctx.Provider value={{ finance, uid, scope, reload }}>{children}</Ctx.Provider>
+          <Ctx.Provider value={{ finance, uid, scope, solo, reload }}>{children}</Ctx.Provider>
         ) : (
           <p className="text-muted">Cargando…</p>
         )}

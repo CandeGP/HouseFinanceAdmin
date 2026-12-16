@@ -11,7 +11,7 @@ import { dayLabel, monthKey, monthLabel, mxn } from "@/lib/format";
 type StatusFilter = "all" | "pending_review" | "confirmed";
 
 export default function Gastos() {
-  const { finance, uid, scope, reload } = useFinance();
+  const { finance, uid, scope, solo, reload } = useFinance();
   const [editing, setEditing] = useState<Tx | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -116,7 +116,7 @@ export default function Gastos() {
             <p className="order-3 col-span-2 text-sm text-muted md:order-none md:col-span-1 md:self-center">{dayLabel(t.occurred_at)}</p>
             <div className="order-1 min-w-0 md:order-none md:self-center">
               <p className="truncate font-semibold">{t.merchant}</p>
-              <p className="text-sm text-muted">{ownerLabel(t.owner_id)}</p>
+              {solo ? null : <p className="text-sm text-muted">{ownerLabel(t.owner_id)}</p>}
             </div>
             <div className="hidden md:block md:justify-self-start md:self-center">
               {cardOf(t.card_id) ? <CardChip card={cardOf(t.card_id)!} /> : <span className="text-sm text-muted">Sin tarjeta</span>}

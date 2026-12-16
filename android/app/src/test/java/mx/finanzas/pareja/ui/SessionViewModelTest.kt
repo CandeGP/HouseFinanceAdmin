@@ -69,6 +69,21 @@ class SessionViewModelTest {
     }
 
     @Test
+    fun `entrar con Google con cuenta sin hogar lleva a crear o unirse`() {
+        val vm = SessionViewModel(repo)
+        vm.signInWithGoogle("token", "nonce")
+        assertEquals(SessionState.NeedsHousehold("u1"), vm.state.value)
+    }
+
+    @Test
+    fun `entrar con Google con cuenta que ya tiene hogar queda lista`() {
+        repo.members += Member("h1", "u1", MemberRole.ADMIN, "Yo")
+        val vm = SessionViewModel(repo)
+        vm.signInWithGoogle("token", "nonce")
+        assertEquals("Yo", (vm.state.value as SessionState.Ready).me.displayName)
+    }
+
+    @Test
     fun `iniciar sesion exitoso avanza al siguiente estado`() {
         val vm = SessionViewModel(repo)
         vm.signIn("yo@test.mx", "secreto1")

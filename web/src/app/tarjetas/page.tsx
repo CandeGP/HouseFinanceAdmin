@@ -7,7 +7,7 @@ import { dayLabel, mxn, payLabel, todayIso } from "@/lib/format";
 import { balanceMessage, compareBalance, debtTotal, dueLine, nextPayment } from "@/lib/plan";
 
 export default function Tarjetas() {
-  const { finance, uid, scope } = useFinance();
+  const { finance, uid, scope, solo } = useFinance();
   const today = todayIso();
   const cards = finance.cards.filter((c) => scope === "both" || c.owner_id === uid);
   const ownerLabel = (id: string) => finance.members.find((m) => m.user_id === id)?.display_name ?? "—";
@@ -28,7 +28,7 @@ export default function Tarjetas() {
                 </div>
                 <div className="flex gap-2">
                   {card.has_cashback ? <Tag>Cashback</Tag> : null}
-                  <Tag>{ownerLabel(card.owner_id)}</Tag>
+                  {solo ? null : <Tag>{ownerLabel(card.owner_id)}</Tag>}
                 </div>
               </div>
 

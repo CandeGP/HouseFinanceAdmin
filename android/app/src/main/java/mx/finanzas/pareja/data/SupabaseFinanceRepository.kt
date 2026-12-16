@@ -1,6 +1,8 @@
 package mx.finanzas.pareja.data
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.providers.builtin.IDToken
+import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
@@ -81,6 +83,14 @@ class SupabaseFinanceRepository(private val client: SupabaseClient, private val 
         client.auth.signUpWith(Email) {
             this.email = email
             this.password = password
+        }
+    }
+
+    override suspend fun signInWithGoogle(idToken: String, rawNonce: String) {
+        client.auth.signInWith(IDToken) {
+            this.idToken = idToken
+            provider = Google
+            nonce = rawNonce
         }
     }
 

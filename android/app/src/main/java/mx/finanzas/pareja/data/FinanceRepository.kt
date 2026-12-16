@@ -45,6 +45,8 @@ interface FinanceRepository {
     suspend fun currentUserId(): String?
     suspend fun signIn(email: String, password: String)
     suspend fun signUp(email: String, password: String)
+    /** [rawNonce] es el valor sin cifrar cuyo SHA-256 se le pasó a Google al pedir [idToken]. */
+    suspend fun signInWithGoogle(idToken: String, rawNonce: String)
     suspend fun signOut()
 
     // Hogar

@@ -72,6 +72,8 @@ class FakeFinanceRepository : FinanceRepository {
         userId = "u1"
     }
 
+    override suspend fun signInWithGoogle(idToken: String, rawNonce: String) = signIn("google@test.mx", idToken)
+
     override suspend fun signUp(email: String, password: String) {
         failIfNeeded()
         userId = "u1"

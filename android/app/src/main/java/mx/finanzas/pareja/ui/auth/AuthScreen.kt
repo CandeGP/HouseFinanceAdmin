@@ -1,6 +1,12 @@
 package mx.finanzas.pareja.ui.auth
 
 import androidx.compose.foundation.layout.BoxWithConstraints
+import mx.finanzas.pareja.BuildConfig
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import mx.finanzas.pareja.ui.components.AppLogoMark
 import mx.finanzas.pareja.ui.components.AuthField
 import mx.finanzas.pareja.ui.components.ErrorText
-import mx.finanzas.pareja.ui.components.GoogleSignInPlaceholder
+import mx.finanzas.pareja.ui.components.GoogleSignInSection
 import mx.finanzas.pareja.ui.components.GradientButton
 import mx.finanzas.pareja.ui.session.InviteInfo
 
@@ -67,6 +73,8 @@ fun AuthScreen(
     onCheckInvite: (code: String) -> Unit,
     onClearInvite: () -> Unit,
     onSignUpWithInvite: (email: String, password: String, displayName: String) -> Unit,
+    onGoogleSignIn: (idToken: String, rawNonce: String) -> Unit,
+    onGoogleError: (String) -> Unit,
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
@@ -74,6 +82,21 @@ fun AuthScreen(
     var code by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(AuthMode.SIGN_IN) }
     var showPassword by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    fun startGoogle() {
+        scope.launch {
+            try {
+                requestGoogleToken(context, BuildConfig.GOOGLE_WEB_CLIENT_ID)?.let { onGoogleSignIn(it.idToken, it.rawNonce) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("GoogleSignIn", e)
+                onGoogleError("No se pudo entrar con Google. Revisa que el teléfono tenga una cuenta de Google e intenta otra vez.")
+            }
+        }
+    }
 
     fun goTo(next: AuthMode) {
         if (next != AuthMode.CODE) onClearInvite()
@@ -186,7 +209,12 @@ fun AuthScreen(
                     )
                 }
 
-                if (mode == AuthMode.SIGN_IN) GoogleSignInPlaceholder()
+                if (mode == AuthMode.SIGN_IN) {
+                    GoogleSignInSection(
+                        onClick = if (BuildConfig.GOOGLE_WEB_CLIENT_ID.isBlank()) null else ::startGoogle,
+                        enabled = !busy,
+                    )
+                }
             }
 
             Spacer(Modifier.weight(1f))

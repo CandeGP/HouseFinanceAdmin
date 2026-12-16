@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui
 
 import androidx.compose.foundation.layout.Box
+import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -164,7 +165,10 @@ fun MainScaffold(
         // La barra flota encima del contenido (no lo empuja): lo que hay detrás se alcanza a ver a través de ella.
         // Las pantallas con scroll dejan [DockOccupiedHeight] libre al final para poder subir lo último sobre ella.
         Scaffold { padding ->
-          CompositionLocalProvider(LocalDockInset provides if (route in TAB_ROUTES) DockOccupiedHeight else 0.dp) {
+          CompositionLocalProvider(
+            LocalDockInset provides if (route in TAB_ROUTES) DockOccupiedHeight else 0.dp,
+            LocalSolo provides (session.members.size < 2),
+          ) {
             NavHost(
                 navController = nav,
                 startDestination = ROUTE_DASHBOARD,

@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui.friends
 
 import android.content.Intent
+import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -159,11 +160,12 @@ private fun FriendList(
     onNewLoan: () -> Unit,
 ) {
     val visible = filterFriends(friends, filter, query)
+    val solo = LocalSolo.current
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item {
+        if (!solo) item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SelectChip("Míos", state.scope == Scope.MINE, { onScope(Scope.MINE) })
                 SelectChip("Ambos", state.scope == Scope.BOTH, { onScope(Scope.BOTH) })
@@ -197,7 +199,8 @@ private fun FriendList(
                 Box(Modifier.fillMaxWidth().padding(top = 24.dp)) {
                     EmptyState(
                         title = "Aún no llevas cuentas con nadie",
-                        subtitle = "Divide un cobro con tu pareja o registra un préstamo y aparecerán aquí con su saldo.",
+                        subtitle = if (solo) "Registra un préstamo y la persona aparecerá aquí con su saldo."
+                        else "Divide un cobro con tu pareja o registra un préstamo y aparecerán aquí con su saldo.",
                         icon = Icons.Outlined.Groups,
                         actionLabel = "Nuevo préstamo",
                         onAction = onNewLoan,

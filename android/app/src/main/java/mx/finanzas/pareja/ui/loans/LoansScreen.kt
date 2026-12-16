@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui.loans
 
 import androidx.compose.foundation.clickable
+import mx.finanzas.pareja.ui.components.LocalSolo
 import mx.finanzas.pareja.ui.dashboard.Scope
 import mx.finanzas.pareja.ui.components.SelectChip
 import mx.finanzas.pareja.ui.AppTheme
@@ -129,9 +130,11 @@ fun LoansScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SelectChip("Míos", state.scope == Scope.MINE, { vm.setScope(Scope.MINE) })
-                SelectChip("Ambos", state.scope == Scope.BOTH, { vm.setScope(Scope.BOTH) })
+            if (!LocalSolo.current) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SelectChip("Míos", state.scope == Scope.MINE, { vm.setScope(Scope.MINE) })
+                    SelectChip("Ambos", state.scope == Scope.BOTH, { vm.setScope(Scope.BOTH) })
+                }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TotalTile("Te deben", state.totals.owedToYou, AppTheme.tokens.success, Modifier.weight(1f))

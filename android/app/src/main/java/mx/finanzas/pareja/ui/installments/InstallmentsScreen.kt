@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui.installments
 
 import mx.finanzas.pareja.ui.components.LocalDockInset
+import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -82,8 +83,10 @@ fun InstallmentsScreen(vm: InstallmentsViewModel, onBack: (() -> Unit)?) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             ErrorText(state.message, Modifier.padding(horizontal = 16.dp))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                ScopeToggle(scope = state.scope, onChange = vm::setScope)
+            if (!LocalSolo.current) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                    ScopeToggle(scope = state.scope, onChange = vm::setScope)
+                }
             }
             when {
                 state.loading -> Column(

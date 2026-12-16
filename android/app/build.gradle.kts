@@ -27,11 +27,13 @@ android {
         if (project.hasProperty("demo")) applicationIdSuffix = ".demo"
         minSdk = 26
         targetSdk = 34
-        versionCode = 38
-        versionName = "1.20.0"
+        versionCode = 39
+        versionName = "1.21.0"
 
         buildConfigField("String", "SUPABASE_URL", "\"${prop("supabase.url", "http://10.0.2.2:54321")}\"")
         buildConfigField("String", "SUPABASE_KEY", "\"${prop("supabase.key", "")}\"")
+        // ID de cliente OAuth de tipo «Web» (no es secreto). Vacío: el botón de Google queda como «Próximamente».
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${prop("google.webClientId", "")}\"")
     }
 
     // La llave de firma vive fuera del repo; android/keystore.properties (ignorado) apunta a ella.
@@ -92,6 +94,9 @@ dependencies {
     implementation(libs.supabase.postgrest)
     implementation(libs.supabase.auth)
     implementation(libs.supabase.storage)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play)
+    implementation(libs.googleid)
     implementation(libs.coil.compose)
     implementation(libs.pdfbox.android)
     implementation(libs.mlkit.text.recognition)

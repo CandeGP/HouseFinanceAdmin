@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui.transactions
 
 import mx.finanzas.pareja.ui.components.LocalDockInset
+import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -243,7 +244,7 @@ private fun FilterRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ScopeToggle(scope, onScope)
+        if (!LocalSolo.current) ScopeToggle(scope, onScope)
         if (showListFilters) {
             Box(Modifier.height(SCOPE_TOGGLE_HEIGHT), contentAlignment = Alignment.CenterStart) {
                 FilterPill(cards.firstOrNull { it.id == cardFilter }?.name ?: "Tarjeta", selected = cardFilter != null, onClick = { cardMenu = true }, dropdown = true)

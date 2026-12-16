@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui
 
 import androidx.compose.foundation.background
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,6 +96,8 @@ fun AppRoot(repo: FinanceRepository) {
                                 onCheckInvite = vm::checkInvite,
                                 onClearInvite = vm::clearInvite,
                                 onSignUpWithInvite = vm::signUpWithInvite,
+                                onGoogleSignIn = vm::signInWithGoogle,
+                                onGoogleError = vm::showMessage,
                             )
                         } else {
                             val dismiss = { WelcomePrefs.markSeen(context); welcomeSeen = true }
@@ -112,7 +115,12 @@ fun AppRoot(repo: FinanceRepository) {
                             onSignOut = vm::signOut,
                         )
                     }
-                    is SessionState.Ready ->
+                    is SessionState.Ready -> {
+                        // Al volver a la app estando solo, se revisa si la pareja ya se unió.
+                        LifecycleResumeEffect(s.members.size) {
+                            if (s.members.size < 2) vm.refresh()
+                            onPauseOrDispose {}
+                        }
                         if (firstRun) {
                             FirstRunFlow(repo, s.userId, s.me.householdId, s.me.displayName.substringBefore(' ')) { tutorials ->
                                 firstRun = false
@@ -121,6 +129,7 @@ fun AppRoot(repo: FinanceRepository) {
                         } else {
                             MainScaffold(repo = repo, session = s, onSignOut = vm::signOut, openTutorials = openTutorials)
                         }
+                    }
                 }
                 }
                 }

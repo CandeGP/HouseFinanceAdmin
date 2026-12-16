@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui.reports
 
 import androidx.compose.foundation.layout.Arrangement
+import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,6 +34,7 @@ import mx.finanzas.pareja.ui.components.ErrorText
 @Composable
 fun ReportsScreen(vm: ReportsViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val solo = LocalSolo.current
 
     Scaffold(
         topBar = {
@@ -56,13 +58,13 @@ fun ReportsScreen(vm: ReportsViewModel, onBack: () -> Unit) {
                         Text(
                             "Del ${formatDayMonthEs(now.start)} al ${formatDayMonthEs(now.endInclusive)} contra " +
                                 "del ${formatDayMonthEs(before.start)} al ${formatDayMonthEs(before.endInclusive)}. " +
-                                "Gasto de los dos, compras confirmadas (sin mensualidades).",
+                                (if (solo) "Tu gasto" else "Gasto de los dos") + ", compras confirmadas (sin mensualidades).",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                item { TrendCard("Total", listOf(TrendRow("Gasto del hogar", state.currentTotal, state.previousTotal))) }
+                item { TrendCard("Total", listOf(TrendRow(if (solo) "Tu gasto" else "Gasto del hogar", state.currentTotal, state.previousTotal))) }
                 item { TrendCard("Por categoría", state.byCategory) }
                 item { TrendCard("Por tarjeta", state.byCard) }
             }

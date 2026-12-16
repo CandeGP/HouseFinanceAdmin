@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui.payments
 
 import mx.finanzas.pareja.ui.components.LocalDockInset
+import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,8 +90,10 @@ fun PaymentsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
-                ScopeToggle(scope = state.scope, onChange = vm::setScope)
+            if (!LocalSolo.current) {
+                Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) {
+                    ScopeToggle(scope = state.scope, onChange = vm::setScope)
+                }
             }
             MonthSummaryCard(
                 monthLabel = formatMonthEs(state.year, state.month),

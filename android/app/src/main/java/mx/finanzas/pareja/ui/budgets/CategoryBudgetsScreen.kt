@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui.budgets
 
 import androidx.compose.foundation.clickable
+import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -75,11 +76,13 @@ fun CategoryBudgetsScreen(vm: CategoryBudgetsViewModel, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
+                    val basis = "se compara con tu gasto de este mes (tus tarjetas, las compras a meses por su " +
+                        "mensualidad, y tus pagos en efectivo con categoría)."
+                    val action = "Toca una categoría para fijar el tuyo; te avisamos al llegar al 80% y al pasarte."
                     Text(
-                        "Las categorías son de los dos, pero el presupuesto es solo tuyo: se compara con tu gasto " +
-                            "de este mes (tus tarjetas, las compras a meses por su mensualidad, y tus pagos en " +
-                            "efectivo con categoría). Tu pareja fija los suyos y no ve los tuyos. Toca una " +
-                            "categoría para fijar el tuyo; te avisamos al llegar al 80% y al pasarte.",
+                        if (LocalSolo.current) "Tu presupuesto $basis $action"
+                        else "Las categorías son de los dos, pero el presupuesto es solo tuyo: $basis " +
+                            "Tu pareja fija los suyos y no ve los tuyos. $action",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -26,3 +26,7 @@
 
 # WorkManager instancia el worker por reflexión
 -keep class mx.finanzas.pareja.alerts.CycleAlertWorker { *; }
+
+# Inicio de sesión con Google: el proveedor de Play Services se carga por reflexión.
+-if class androidx.credentials.CredentialManager
+-keep class androidx.credentials.playservices.** { *; }

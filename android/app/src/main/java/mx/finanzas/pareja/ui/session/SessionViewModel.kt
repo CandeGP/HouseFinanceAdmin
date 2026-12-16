@@ -114,6 +114,13 @@ class SessionViewModel(private val repo: FinanceRepository) : ViewModel() {
         }
     }
 
+    fun signInWithGoogle(idToken: String, rawNonce: String) = launchAction { repo.signInWithGoogle(idToken, rawNonce) }
+
+    /** Falla del selector de cuentas de Google, antes de llegar al servidor. */
+    fun showMessage(text: String) {
+        _message.value = text
+    }
+
     fun signOut() = launchAction { repo.signOut() }
 
     fun createHousehold(name: String, displayName: String) {

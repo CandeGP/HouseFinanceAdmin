@@ -1,6 +1,7 @@
 package mx.finanzas.pareja.ui.dashboard
 
 import mx.finanzas.pareja.ui.components.LocalDockInset
+import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -133,6 +134,7 @@ fun DashboardScreen(
         )
     }
 
+    val solo = LocalSolo.current
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp),
@@ -140,7 +142,7 @@ fun DashboardScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Resumen", style = MaterialTheme.typography.headlineMedium)
-            ScopeToggle(scope = state.scope, onChange = vm::setScope)
+            if (!solo) ScopeToggle(scope = state.scope, onChange = vm::setScope)
         }
         ErrorText(state.error, Modifier.padding(horizontal = 20.dp))
 
@@ -176,7 +178,7 @@ fun DashboardScreen(
                 items(sortByDue(state.summary.ranking, state.nextPayments), key = { it.view.card.id }) { rank ->
                     CardRankItem(
                         rank,
-                        ownerName = memberNames[rank.view.card.ownerId],
+                        ownerName = if (solo) null else memberNames[rank.view.card.ownerId],
                         payment = state.nextPayments[rank.view.card.id],
                         status = state.statuses[rank.view.card.id],
                     )

@@ -26,7 +26,7 @@ function QuincenaCard({ title, range, quincena, highlight }: { title: string; ra
 }
 
 export default function Resumen() {
-  const { finance, uid, scope } = useFinance();
+  const { finance, uid, scope, solo } = useFinance();
   const visible = (owner: string) => scope === "both" || owner === uid;
 
   const month = currentMonth();
@@ -62,7 +62,7 @@ export default function Resumen() {
 
   return (
     <>
-      <PageTitle title="Tu mes en una vista" subtitle={`${monthLabel(month)} · ${scope === "both" ? "los dos" : "solo lo tuyo"}`} />
+      <PageTitle title="Tu mes en una vista" subtitle={solo ? monthLabel(month) : `${monthLabel(month)} · ${scope === "both" ? "los dos" : "solo lo tuyo"}`} />
 
       <section className="grid gap-6 md:grid-cols-4">
         <Stat label="Gastado este mes" value={mxn(monthTotal)} hint={`${monthTxs.length} movimientos`} />
