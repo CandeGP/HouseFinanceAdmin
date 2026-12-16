@@ -87,6 +87,24 @@ export const TUTORIALS = [
     ],
   },
   {
+    title: "Préstamos y dividir cobros",
+    summary: "Lleva lo que te deben y lo que debes.",
+    steps: [
+      "Ve a Cuenta y entra a Préstamos y amigos.",
+      "Toca Nuevo préstamo, o Dividir cobro para repartir algo con tu pareja.",
+      "Toca a la persona para abonar, liquidar o mandarle un recordatorio.",
+    ],
+  },
+  {
+    title: "Cobros por revisar",
+    summary: "Aprueba lo que se detectó en tu teléfono Android.",
+    steps: [
+      "La captura automática de avisos solo existe en Android.",
+      "Si hay cobros pendientes, el Resumen te avisa.",
+      "Elige tarjeta y categoría y toca Aprobar, o Descartar.",
+    ],
+  },
+  {
     title: "Cambiar la apariencia",
     summary: "Oscuro, claro o minimal.",
     steps: ["Ve a Cuenta y busca Apariencia.", "Toca el tema que prefieras. Se aplica al instante en este equipo."],

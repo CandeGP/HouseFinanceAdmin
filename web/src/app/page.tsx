@@ -1,134 +1,231 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useFinance } from "@/components/Shell";
-import { Bar, Card, CardChip, PageTitle, Stat, Tag } from "@/components/ui";
+import { Bar, Card, CardChip, PageTitle, Tag } from "@/components/ui";
 import { cardAccent, cardLabel } from "@/lib/cards";
 import { currentMonth, dayLabel, monthKey, monthLabel, mxn, todayIso } from "@/lib/format";
-import { paymentObligations, quincenaTotals, type Quincena } from "@/lib/plan";
+import { loanTotals, loanViews, type Loan, type Repayment } from "@/lib/loans";
+import { debtTotal, dueLine, nextPayment, paymentObligations, quincenaTotals, type Quincena } from "@/lib/plan";
+import { detectRecurring } from "@/lib/recurring";
+import { supabase } from "@/lib/supabase";
+import { spendingByCategory } from "@/lib/transactions";
 
-const TOP_CATEGORIES = 5;
 const RECENT = 8;
+const DONUT_SLICES = 4;
+const RECURRING_SHOWN = 4;
+const SLICE_COLORS = ["#8b7cff", "#ff6fa8", "#3dd6d0", "#ffb547", "#8a8fa3"];
 
-/** Lo que vence en una quincena: total grande, rango y cuántas tarjetas, con lo vencido aparte. */
-function QuincenaCard({ title, range, quincena, highlight }: { title: string; range: string; quincena: Quincena; highlight?: boolean }) {
+/** Lo que vence en una quincena; al tocarla se listan las tarjetas que la forman. */
+function QuincenaCard({ title, range, quincena, highlight, onOpen }: {
+  title: string; range: string; quincena: Quincena; highlight?: boolean; onOpen: () => void;
+}) {
   return (
-    <div className={`rounded-xl p-6 shadow-card ${highlight ? "bg-voltage text-on-voltage" : "bg-card"}`}>
+    <button onClick={onOpen} className={`rounded-xl p-5 text-left shadow-card ${highlight ? "bg-voltage text-on-voltage" : "bg-card"}`}>
       <p className="text-[10px] font-semibold uppercase tracking-[0.04em]">{title}</p>
-      <p className="mt-3 text-4xl font-bold tracking-[-0.05em]">{mxn(quincena.total)}</p>
+      <p className="mt-3 text-3xl font-bold tracking-[-0.05em] md:text-4xl">{mxn(quincena.total)}</p>
       <p className="mt-2 text-sm">{range}</p>
       <p className="text-sm opacity-80">
         {quincena.cards === 0 ? "Nada pendiente" : quincena.cards === 1 ? "1 tarjeta" : `${quincena.cards} tarjetas`}
       </p>
       {quincena.overdue > 0 ? <p className="mt-1 text-sm font-semibold">Incluye {mxn(quincena.overdue)} vencido</p> : null}
-    </div>
+    </button>
+  );
+}
+
+/** Dona del gasto del mes: las categorías más grandes y el resto junto en «Otros». */
+function SpendCard({ month, slices, total }: { month: string; slices: { label: string; total: number }[]; total: number }) {
+  const rest = slices.slice(DONUT_SLICES).reduce((sum, s) => sum + s.total, 0);
+  const shown = [...slices.slice(0, DONUT_SLICES), ...(rest > 0 ? [{ label: "Otros", total: rest }] : [])];
+  let start = 0;
+  const stops = shown.map((s, i) => {
+    const from = start;
+    start += (s.total / total) * 100;
+    return `${SLICE_COLORS[i]} ${from}% ${start}%`;
+  });
+  return (
+    <Card className="!p-5">
+      <p className="text-sm text-muted">Gastado en {month}</p>
+      <p className="text-3xl font-bold tracking-[-0.04em]">{mxn(total)}</p>
+      <div className="mt-4 flex items-center gap-5">
+        <div aria-hidden className="size-28 shrink-0 rounded-full"
+          style={{ background: `conic-gradient(${stops.join(",")})`, mask: "radial-gradient(circle, transparent 55%, #000 56%)" }} />
+        <ul className="min-w-0 flex-1 text-sm">
+          {shown.map((s, i) => (
+            <li key={s.label} className="flex items-center gap-2 py-0.5">
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: SLICE_COLORS[i] }} />
+              <span className="min-w-0 flex-1 truncate">{s.label}</span>
+              <span className="font-semibold">{Math.round((s.total / total) * 100)}%</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Card>
+  );
+}
+
+function Entry({ href, title, detail }: { href: string; title: string; detail: string }) {
+  return (
+    <Link href={href} className="block">
+      <Card className="flex items-center justify-between gap-3 !p-4">
+        <span className="min-w-0">
+          <span className="block font-semibold">{title}</span>
+          <span className="block text-sm text-muted">{detail}</span>
+        </span>
+        <span aria-hidden className="text-muted">›</span>
+      </Card>
+    </Link>
   );
 }
 
 export default function Resumen() {
   const { finance, uid, scope, solo } = useFinance();
   const visible = (owner: string) => scope === "both" || owner === uid;
+  const [loans, setLoans] = useState<{ loans: Loan[]; repayments: Repayment[] }>({ loans: [], repayments: [] });
+  const [open, setOpen] = useState<"first" | "second" | null>(null);
+
+  // Si los préstamos no cargan, el resto del resumen sigue funcionando.
+  useEffect(() => {
+    Promise.all([
+      supabase.from("loans").select("id,owner_id,person,direction,amount,occurred_on,method,note,forgiven_at").limit(500),
+      supabase.from("loan_repayments").select("id,owner_id,loan_id,amount,paid_on,method,note").limit(500),
+    ]).then(([l, r]) => setLoans({ loans: (l.data ?? []) as Loan[], repayments: (r.data ?? []) as Repayment[] }));
+  }, []);
 
   const month = currentMonth();
+  const today = todayIso();
   const txs = finance.txs.filter((t) => visible(t.owner_id));
   const cards = finance.cards.filter((c) => visible(c.owner_id));
   const monthTxs = txs.filter((t) => t.status === "confirmed" && monthKey(t.occurred_at) === month);
-
   const monthTotal = monthTxs.reduce((sum, t) => sum + t.amount, 0);
-  const pending = txs.filter((t) => t.status === "pending_review").length;
-  const estimates = cards.flatMap((c) => (finance.estimates[c.id] ? [{ card: c, est: finance.estimates[c.id] }] : []));
-  const toPay = estimates.reduce((sum, e) => sum + e.est.cycle_total, 0);
-  const msiLeft = estimates.reduce((sum, e) => sum + e.est.msi_remaining, 0);
-  const nextDue = [...estimates].sort((a, b) => a.est.due_date.localeCompare(b.est.due_date))[0];
-  const today = todayIso();
-  // La quincena en curso (días 1 al 15 la 1ª; después la 2ª) va en amarillo, igual que en la app.
+  const pending = finance.txs.filter((t) => t.status === "pending_review" && t.owner_id === uid).length;
+  const owed = loanTotals(loanViews(loans.loans.filter((l) => visible(l.owner_id)), loans.repayments));
+  const recurring = detectRecurring(txs, today);
+
+  const ranked = cards
+    .flatMap((card) => {
+      const est = finance.estimates[card.id];
+      const status = finance.payStatus[card.id];
+      return est ? [{ card, est, status, next: nextPayment(est, status, today), debt: debtTotal(est, status) }] : [];
+    })
+    .sort((a, b) => (a.next?.dueDate ?? a.est.due_date).localeCompare(b.next?.dueDate ?? b.est.due_date));
+  const cycleTotal = ranked.reduce((sum, r) => sum + r.est.cycle_total, 0);
+
+  // La quincena en curso (días 1 al 15 la 1ª; después la 2ª) va resaltada, igual que en la app.
   const firstActive = Number(today.slice(8, 10)) <= 15;
   const quincenas = quincenaTotals(
-    cards.flatMap((c) => paymentObligations(finance.estimates[c.id], finance.payStatus[c.id], today)),
+    cards.flatMap((c) => paymentObligations(finance.estimates[c.id], finance.payStatus[c.id], today).map((o) => ({ ...o, cardId: c.id }))),
     today,
   );
+  const firstTitle = quincenas.nextFirstEnd ? "Próximo mes a pagar 1ª quincena" : "A pagar 1ª quincena";
 
   const categoryName = (id: string | null) => finance.categories.find((c) => c.id === id)?.name ?? "Sin categoría";
   const cardOf = (id: string | null) => finance.cards.find((c) => c.id === id);
-  const byCategory = Object.entries(
-    monthTxs.reduce<Record<string, number>>((acc, t) => {
-      const name = categoryName(t.category_id);
-      return { ...acc, [name]: (acc[name] ?? 0) + t.amount };
-    }, {}),
-  )
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, TOP_CATEGORIES);
-  const maxCategory = byCategory[0]?.[1] ?? 1;
+  const slices = spendingByCategory(monthTxs, finance.categories);
+  const ownerName = (id: string) => finance.members.find((m) => m.user_id === id)?.display_name;
 
   return (
     <>
-      <PageTitle title="Tu mes en una vista" subtitle={solo ? monthLabel(month) : `${monthLabel(month)} · ${scope === "both" ? "los dos" : "solo lo tuyo"}`} />
+      <PageTitle title="Resumen" subtitle={solo ? monthLabel(month) : `${monthLabel(month)} · ${scope === "both" ? "los dos" : "solo lo tuyo"}`} />
 
-      <section className="grid gap-6 md:grid-cols-4">
-        <Stat label="Gastado este mes" value={mxn(monthTotal)} hint={`${monthTxs.length} movimientos`} />
-        <Stat label="Por pagar (ciclo)" value={mxn(toPay)} hint="suma de tus tarjetas" />
-        <Stat label="MSI pendiente" value={mxn(msiLeft)} />
-        <Stat label="Por revisar" value={String(pending)} hint="capturas sin confirmar" />
-      </section>
-
-      <section className="mt-12 grid gap-6 md:grid-cols-2">
-        <QuincenaCard
-          title={quincenas.nextFirstEnd ? "Próximo mes a pagar 1ª quincena" : "A pagar 1ª quincena"}
-          range={quincenas.nextFirstEnd ? `Vence del 1 al ${dayLabel(quincenas.nextFirstEnd)}` : "Vence del 1 al 15"}
-          quincena={quincenas.first}
-          highlight={firstActive}
-        />
-        <QuincenaCard title="A pagar 2ª quincena" range="Vence del 16 a fin de mes" quincena={quincenas.second} highlight={!firstActive} />
-      </section>
-
-      <section className="mt-6">
-        <Link href="/meses" className="block">
-          <Card>
-            <p className="font-semibold">Compras a meses</p>
-            <p className="text-sm text-muted">Mira cuánto pagarás de mensualidades en los próximos meses →</p>
-          </Card>
+      {pending > 0 ? (
+        <Link href="/revisar" className="mb-4 block rounded-2xl border-2 border-accent bg-card p-4 font-semibold">
+          {pending} cobro(s) detectado(s) por revisar →
         </Link>
+      ) : null}
+
+      {cards.length === 0 ? (
+        <Card className="mb-4">
+          <p className="font-semibold">Aún no hay tarjetas</p>
+          <p className="text-muted">Agrega tus tarjetas con su día de corte y de pago para ver cuánto pagarás.</p>
+          <Link href="/tarjeta" className="mt-3 inline-block font-semibold text-accent">Agregar tarjeta</Link>
+        </Card>
+      ) : null}
+
+      <section className="grid grid-cols-2 gap-3 md:gap-6">
+        <QuincenaCard title={firstTitle} range={quincenas.nextFirstEnd ? `Vence del 1 al ${dayLabel(quincenas.nextFirstEnd)}` : "Vence del 1 al 15"}
+          quincena={quincenas.first} highlight={firstActive} onOpen={() => setOpen(open === "first" ? null : "first")} />
+        <QuincenaCard title="A pagar 2ª quincena" range="Vence del 16 a fin de mes" quincena={quincenas.second}
+          highlight={!firstActive} onOpen={() => setOpen(open === "second" ? null : "second")} />
+      </section>
+      {open ? (
+        <Card className="mt-3 !p-4">
+          <p className="font-bold">{open === "first" ? firstTitle : "A pagar 2ª quincena"}</p>
+          {quincenas[open].payments.length === 0 ? <p className="text-muted">Nada pendiente en esta quincena.</p> : null}
+          {quincenas[open].payments.map((p, i) => (
+            <div key={i} className="mt-2">
+              <div className="flex justify-between gap-3 font-semibold">
+                <span className="truncate">{cardOf(p.cardId!)?.name}</span>
+                <span>{mxn(p.amount)}</span>
+              </div>
+              <p className={`text-sm ${p.overdue ? "text-red-600 dark:text-red-400" : "text-muted"}`}>{dueLine(p, dayLabel)}</p>
+            </div>
+          ))}
+        </Card>
+      ) : null}
+
+      <section className="mt-4 grid gap-3 lg:grid-cols-2 lg:gap-6">
+        {monthTotal > 0 ? <SpendCard month={monthLabel(month)} slices={slices} total={monthTotal} /> : null}
+        <div className="flex flex-col gap-3">
+          {owed.owedToYou > 0 || owed.youOwe > 0 ? (
+            <Entry href="/prestamos" title="Por cobrar"
+              detail={[owed.owedToYou > 0 ? `Te deben ${mxn(owed.owedToYou)}` : "", owed.youOwe > 0 ? `Debes ${mxn(owed.youOwe)}` : ""].filter(Boolean).join(" · ")} />
+          ) : null}
+          <Entry href="/meses" title="Compras a meses" detail="Mensualidades de los próximos meses" />
+          <Entry href="/revisar" title="Posibles duplicados" detail="Cargos que parecen registrados dos veces" />
+        </div>
       </section>
 
-      <section className="mt-12 grid gap-6 lg:grid-cols-3">
-        {nextDue ? (
-          <div className="relative overflow-hidden rounded-xl bg-voltage p-6 text-on-voltage shadow-card">
-            <div className="absolute -right-10 -top-10 size-40 rounded-full bg-on-voltage/5" />
-            <div className="absolute -bottom-12 right-6 size-28 rounded-full bg-on-voltage/5" />
-            <p className="relative text-[10px] font-semibold uppercase tracking-[0.04em]">Próximo pago</p>
-            <p className="relative mt-3 text-4xl font-bold tracking-[-0.05em]">{dayLabel(nextDue.est.due_date)}</p>
-            <p className="relative mt-3 inline-flex items-center gap-2 rounded-full bg-on-voltage/10 px-3 py-1.5 text-sm font-semibold">
-              <span className="size-2.5 rounded-full" style={{ background: cardAccent(nextDue.card) }} />
-              {cardLabel(nextDue.card)}
-            </p>
-            <p className="relative mt-5 text-3xl font-semibold tracking-[-0.04em]">{mxn(nextDue.est.cycle_total)}</p>
-          </div>
-        ) : (
-          <Card><p className="text-muted">Aún no hay tarjetas con ciclo calculado.</p></Card>
-        )}
-
-        <Card className="lg:col-span-2">
-          <h2 className="text-2xl font-semibold tracking-[-0.03em]">Por categoría</h2>
-          <div className="mt-4 flex flex-col gap-4">
-            {byCategory.length === 0 ? <p className="text-muted">Sin gastos confirmados este mes.</p> : null}
-            {byCategory.map(([name, total]) => (
-              <div key={name}>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span className="font-semibold">{name}</span>
-                  <span className="text-muted">{mxn(total)}</span>
-                </div>
-                <Bar pct={(total / maxCategory) * 100} />
-              </div>
-            ))}
-          </div>
+      {recurring.length > 0 ? (
+        <Card className="mt-4 !p-5">
+          <p className="font-bold">Próximos cargos (estimado)</p>
+          <p className="text-sm text-muted">{mxn(recurring.reduce((sum, c) => sum + c.amount, 0))} comprometidos</p>
+          {recurring.slice(0, RECURRING_SHOWN).map((c) => (
+            <div key={c.merchant} className="mt-2 flex justify-between gap-3 text-sm">
+              <span className="truncate font-semibold">{c.merchant}</span>
+              <span className="shrink-0">~{dayLabel(c.nextExpected)} · {mxn(c.amount)}</span>
+            </div>
+          ))}
+          {recurring.length > RECURRING_SHOWN ? <p className="mt-2 text-sm text-muted">y {recurring.length - RECURRING_SHOWN} más</p> : null}
         </Card>
+      ) : null}
+
+      {ranked.length > 0 ? <h2 className="mb-3 mt-8 text-xl font-semibold">Tarjetas por pagar</h2> : null}
+      <section className="grid gap-3 md:grid-cols-2 md:gap-6">
+        {ranked.map(({ card, est, status, next, debt }) => {
+          const usage = est.credit_limit > 0 ? (debt / est.credit_limit) * 100 : 0;
+          return (
+            <Link key={card.id} href={`/detalle?card=${card.id}`} className="block">
+              <Card className="!p-4" style={{ borderTop: `6px solid ${cardAccent(card)}` }}>
+                <div className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="block truncate text-lg font-bold">{card.name}</span>
+                    <span className="block truncate text-sm text-muted">{cardLabel(card)}</span>
+                  </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-xl font-bold">{mxn(next?.amount ?? est.cycle_total)}</span>
+                    <span className="block text-xs text-muted">Pago del mes{solo ? "" : ` · de ${ownerName(card.owner_id)}`}</span>
+                  </span>
+                </div>
+                {next ? <p className={`mt-3 text-sm font-semibold ${next.overdue ? "text-red-600 dark:text-red-400" : ""}`}>{dueLine(next, dayLabel)}</p> : null}
+                <p className="text-sm font-bold">Debes en total: {mxn(debt)}</p>
+                {status?.status === "untracked" ? <p className="text-sm text-muted">Corte anterior sin registro de pago</p> : null}
+                <div className="mt-2"><Bar pct={Math.min(usage, 100)} /></div>
+                <p className="mt-1 text-xs text-muted">
+                  Uso: {usage.toFixed(1)}% de {mxn(est.credit_limit)} · {cycleTotal > 0 ? Math.round((est.cycle_total / cycleTotal) * 100) : 0}% del gasto total
+                </p>
+              </Card>
+            </Link>
+          );
+        })}
       </section>
 
       <section className="mt-12">
         <h2 className="mb-4 text-2xl font-semibold tracking-[-0.03em]">Últimos movimientos</h2>
         <Card className="divide-y divide-line p-0">
           {txs.slice(0, RECENT).map((t) => (
-            <div key={t.id} className="flex items-center justify-between gap-4 px-6 py-4">
+            <Link key={t.id} href={`/gasto?id=${t.id}`} className="flex items-center justify-between gap-4 px-5 py-4">
               <div className="min-w-0">
                 <p className="truncate font-semibold">{t.merchant}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
@@ -141,7 +238,7 @@ export default function Resumen() {
                 {t.status === "pending_review" ? <Tag>Por revisar</Tag> : null}
                 <span className="whitespace-nowrap font-semibold tracking-[-0.03em]">−{mxn(t.amount)}</span>
               </div>
-            </div>
+            </Link>
           ))}
           {txs.length === 0 ? <p className="p-6 text-muted">Todavía no hay movimientos.</p> : null}
         </Card>

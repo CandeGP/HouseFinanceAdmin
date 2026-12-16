@@ -38,6 +38,8 @@ export interface Obligation {
   overdue: boolean;
   paidClosedCycle: boolean;
   daysUntilDue: number;
+  /** La pone quien arma la lista, para nombrar la tarjeta en el detalle. */
+  cardId?: string;
 }
 
 /** Todo lo que se debe pagar de una tarjeta: el corte cerrado sin pagar (si lo hay) y el ciclo abierto. */
@@ -89,13 +91,14 @@ export function dueLine(o: Obligation, dayLabel: (iso: string) => string): strin
   return `Siguiente pago vence ${due} (${when})`;
 }
 
-export interface Quincena { total: number; cards: number; overdue: number }
+export interface Quincena { total: number; cards: number; overdue: number; payments: Obligation[] }
 export interface QuincenaTotals { first: Quincena; second: Quincena; nextFirstEnd: string | null }
 
 const quincenaOf = (list: Obligation[]): Quincena => ({
   total: round2(list.reduce((s, o) => s + o.amount, 0)),
   cards: list.length,
   overdue: round2(list.filter((o) => o.overdue).reduce((s, o) => s + o.amount, 0)),
+  payments: [...list].sort((a, b) => a.dueDate.localeCompare(b.dueDate)),
 });
 
 /**

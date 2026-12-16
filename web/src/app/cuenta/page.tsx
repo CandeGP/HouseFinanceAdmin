@@ -10,6 +10,8 @@ import { ThemePicker } from "@/components/ThemePicker";
 const section = "mb-2 mt-6 text-xs font-bold tracking-[0.08em] text-muted";
 
 const GENERAL = [
+  { href: "/prestamos", label: "Préstamos y amigos" },
+  { href: "/revisar", label: "Por revisar y duplicados" },
   { href: "/cuenta/tutoriales", label: "Tutoriales" },
   { href: "/cuenta/presupuestos", label: "Presupuestos por categoría" },
   { href: "/cuenta/reportes", label: "Reportes: mes contra mes" },
