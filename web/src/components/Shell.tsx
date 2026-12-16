@@ -147,7 +147,7 @@ function Workspace({ user, children }: { user: User; children: ReactNode }) {
           <p className="text-muted">Cargando…</p>
         )}
       </main>
-      {onboarding || FORMS.includes(pathname) ? null : <Dock />}
+      {onboarding || FORMS.includes(pathname) ? null : <Dock solo={solo} />}
     </div>
   );
 }

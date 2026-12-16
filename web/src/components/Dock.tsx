@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 // Trazos de 24×24 para los íconos de la barra (sin depender de una librería).
 const ICONS = {
@@ -21,9 +22,22 @@ const RIGHT = [
   { href: "/cuenta", label: "Cuenta", icon: ICONS.cuenta },
 ];
 
+// Lo que en Android sale al mantener el «+»; en la web un toque abre el menú (iPhone usa esa pulsación para lo suyo).
+const ADD = [
+  { href: "/gasto", label: "Nuevo gasto" },
+  { href: "/gasto#ticket", label: "Escanear ticket" },
+  { href: "/tarjetas", label: "Pago de tarjeta" },
+  { href: "/pago", label: "Efectivo o transf." },
+  { href: "/prestamos?new=loan", label: "Prestar a alguien" },
+  { href: "/prestamos?new=split", label: "Dividir cobro" },
+];
+
+const PLUS = "-mt-8 grid size-16 shrink-0 place-items-center rounded-full border-4 border-dock text-3xl font-semibold text-on-accent shadow-btn [background:var(--accent-grad)]";
+
 /** Barra flotante inferior (solo en pantallas angostas). */
-export function Dock() {
+export function Dock({ solo }: { solo: boolean }) {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
   const tab = (item: (typeof LEFT)[number]) => {
     const active =
       pathname === item.href ||
@@ -43,11 +57,25 @@ export function Dock() {
   return (
     <nav className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-20 flex h-16 items-center justify-around rounded-[30px] border border-line bg-dock backdrop-blur md:hidden">
       {LEFT.map(tab)}
-      {/* En Efectivo el «+» registra un pago. */}
-      <Link href={pathname === "/efectivo" ? "/pago" : "/gasto"} aria-label={pathname === "/efectivo" ? "Nuevo pago" : "Nuevo gasto"}
-        className="-mt-8 grid size-16 shrink-0 place-items-center rounded-full border-4 border-dock text-3xl font-semibold text-on-accent shadow-btn [background:var(--accent-grad)]">
-        +
-      </Link>
+      {/* En Efectivo el «+» registra un pago directo. */}
+      {pathname === "/efectivo" ? (
+        <Link href="/pago" aria-label="Nuevo pago" className={PLUS}>+</Link>
+      ) : (
+        <button type="button" aria-label="Agregar" aria-expanded={open} className={PLUS} onClick={() => setOpen(!open)}>+</button>
+      )}
+      {open && pathname !== "/efectivo" ? (
+        <>
+          {/* El desenfoque de la barra crea su propio bloque: el fondo se estira hacia arriba desde ella. */}
+          <button type="button" aria-label="Cerrar menú" className="absolute -inset-x-3 bottom-full h-dvh" onClick={() => setOpen(false)} />
+          <ul className="absolute inset-x-6 bottom-full mb-10 overflow-hidden rounded-3xl border border-line bg-card-solid shadow-card">
+            {ADD.filter((a) => !solo || a.label !== "Dividir cobro").map((a) => (
+              <li key={a.href} className="border-b border-line last:border-0">
+                <Link href={a.href} className="block px-5 py-3.5 font-semibold" onClick={() => setOpen(false)}>{a.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       {RIGHT.map(tab)}
     </nav>
   );

@@ -4,7 +4,7 @@ export const TUTORIALS = [
     title: "Registrar un gasto",
     summary: "Anota un gasto en segundos.",
     steps: [
-      "Toca el botón +.",
+      "Toca el botón + y elige Nuevo gasto.",
       "Escribe el monto y el comercio.",
       "Elige la tarjeta y la categoría.",
       "Toca Guardar gasto. Aparece en Gastos.",
@@ -23,7 +23,7 @@ export const TUTORIALS = [
     title: "Copiar un ticket",
     summary: "Ten la foto a la vista mientras capturas.",
     steps: [
-      "Toca + y baja hasta Foto del ticket.",
+      "Toca + y elige Escanear ticket.",
       "Toma una foto o elígela de tu fototeca.",
       "Copia los datos mirando la foto.",
       "Guarda. La foto no se sube ni se guarda.",

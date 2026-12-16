@@ -240,7 +240,7 @@ function Gasto({ id }: { id: string | null }) {
 
         {id ? null : (
           <>
-            <p className={label}>FOTO DEL TICKET</p>
+            <p id="ticket" className={label}>FOTO DEL TICKET</p>
             {/* Sin «capture»: así iPhone ofrece cámara, fototeca o archivos. */}
             <input type="file" accept="image/*" aria-label="Foto del ticket" className="w-full text-sm text-muted"
               onChange={(e) => setPhoto(e.target.files?.[0] ? URL.createObjectURL(e.target.files[0]) : null)} />

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
 import { Card, fieldClass, PageTitle, primaryButton, Stat } from "@/components/ui";
 import { dayLabel, mxn, todayIso } from "@/lib/format";
@@ -21,8 +22,18 @@ type Form =
   | { kind: "split" }
   | { kind: "repay"; view: LoanView; editing?: Repayment };
 
-export default function Prestamos() {
+export default function PrestamosPage() {
+  return (
+    <Suspense>
+      <Prestamos />
+    </Suspense>
+  );
+}
+
+function Prestamos() {
   const { finance, uid, scope, solo } = useFinance();
+  const router = useRouter();
+  const asked = useSearchParams().get("new");
   const me = finance.members.find((m) => m.user_id === uid)!;
   const partner = finance.members.find((m) => m.household_id === me.household_id && m.user_id !== uid);
   const [data, setData] = useState<{ loans: Loan[]; repayments: Repayment[] } | null>(null);
@@ -43,6 +54,12 @@ export default function Prestamos() {
     setData({ loans: loans.data as Loan[], repayments: repayments.data as Repayment[] });
   }, []);
   useEffect(() => { load(); }, [load]);
+  // El menú del «+» abre directo el formulario; se limpia la URL para que volver a tocarlo lo reabra.
+  useEffect(() => {
+    if (!asked) return;
+    setForm(asked === "split" && !solo ? { kind: "split" } : { kind: "loan", person: "" });
+    router.replace("/prestamos");
+  }, [asked, solo, router]);
 
   /** Toda escritura confirma que tocó una fila: RLS puede rechazar en silencio. */
   const write: Write = async (request) => {

@@ -114,7 +114,7 @@ export function FirstRun({ onFinish }: { onFinish: () => void }) {
       <p className="mt-3 text-muted">Tu hogar está listo. Este botón será tu mejor amigo:</p>
       <Card className="mt-4 !p-5 text-left">
         <p className="font-bold">El botón «+»</p>
-        <p className="mt-1">Tócalo para registrar un gasto. Desde Gastos, pestaña Efectivo, registra un pago.</p>
+        <p className="mt-1">Tócalo para registrar un gasto, un pago o un préstamo. Desde Gastos, pestaña Efectivo, registra un pago.</p>
       </Card>
       <button className={`${primaryButton} mt-6 w-full`} onClick={onFinish}>Ir al Resumen</button>
       <Link href="/cuenta/tutoriales" onClick={onFinish} className={`${secondary} block`}>Ver tutoriales</Link>
