@@ -1,5 +1,7 @@
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { cardAccent, cardLabel, type CardIdentity } from "@/lib/cards";
+import { monthLabel, mxn } from "@/lib/format";
 
 /** Superficie base: tarjeta blanca de 12px con sombra teñida de navy, sin borde. */
 export function Card({
@@ -57,16 +59,35 @@ export function Bar({ pct }: { pct: number }) {
   );
 }
 
-export function PageTitle({ title, subtitle }: { title: string; subtitle?: string }) {
+export function PageTitle({ title, subtitle, back }: { title: string; subtitle?: string; back?: { href: string; label: string } }) {
   return (
-    <header className="mb-8">
-      <h1 className="text-[clamp(40px,7vw,100px)] font-bold leading-[0.95] tracking-[-0.05em] [word-spacing:0.08em]">{title}</h1>
+    <header className="mb-5 md:mb-8">
+      {back ? <Link href={back.href} className="mb-2 inline-block py-1 font-semibold text-accent">‹ {back.label}</Link> : null}
+      <h1 className="text-[clamp(32px,7vw,100px)] font-bold leading-[0.95] tracking-[-0.05em] [word-spacing:0.08em]">{title}</h1>
       {subtitle ? <p className="mt-4 max-w-xl text-lg text-muted">{subtitle}</p> : null}
     </header>
   );
 }
 
+/** Mes con su total y flechas para moverse (Gastos y Efectivo). */
+export function MonthCard({ month, total, hint, onShift }: {
+  month: string; total: number; hint: string; onShift: (delta: number) => void;
+}) {
+  const arrow = "grid size-11 place-items-center rounded-full bg-mist text-xl font-semibold";
+  return (
+    <Card className="mt-3 flex items-center justify-between !p-4">
+      <button className={arrow} aria-label="Mes anterior" onClick={() => onShift(-1)}>‹</button>
+      <div className="text-center">
+        <p className="text-sm font-semibold first-letter:uppercase">{monthLabel(month)}</p>
+        <p className="text-3xl font-bold tracking-[-0.03em]">{mxn(total)}</p>
+        <p className="text-xs text-muted">{hint}</p>
+      </div>
+      <button className={arrow} aria-label="Mes siguiente" onClick={() => onShift(1)}>›</button>
+    </Card>
+  );
+}
+
 export const primaryButton =
-  "rounded-full px-4 py-3 text-base font-semibold text-white shadow-btn [background:var(--accent-grad)] disabled:opacity-50";
+  "rounded-full px-4 py-3 text-base font-semibold text-on-accent shadow-btn [background:var(--accent-grad)] disabled:opacity-50";
 export const fieldClass =
   "w-full rounded-2xl border border-line bg-card px-4 py-3.5 text-base text-ink outline-none placeholder:text-smoke focus:border-accent";

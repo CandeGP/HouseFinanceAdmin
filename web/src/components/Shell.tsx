@@ -7,6 +7,8 @@ import type { Session } from "@supabase/supabase-js";
 import { loadFinance, type Finance } from "@/lib/data";
 import { signInThroughRateLimit } from "@/lib/login";
 import { configured, supabase } from "@/lib/supabase";
+import { Dock } from "./Dock";
+import { applyTheme, currentTheme } from "@/lib/theme";
 import { Card, fieldClass, primaryButton } from "./ui";
 
 export type Scope = "mine" | "both";
@@ -47,7 +49,7 @@ export function Shell({ children }: { children: ReactNode }) {
 }
 
 function Centered({ children }: { children: ReactNode }) {
-  return <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-6 p-6">{children}</main>;
+  return <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">{children}</main>;
 }
 
 function Setup() {
@@ -108,11 +110,17 @@ function Login() {
   );
 }
 
+// Pantallas de captura: sin barra inferior ni «Míos | Ambos».
+const FORMS = ["/gasto", "/pago", "/tarjeta", "/pagar"];
+
 const LINKS = [
   { href: "/", label: "Resumen" },
   { href: "/gastos", label: "Gastos" },
+  { href: "/efectivo", label: "Efectivo" },
   { href: "/tarjetas", label: "Tarjetas" },
   { href: "/meses", label: "Compras a meses" },
+  { href: "/gasto", label: "+ Gasto" },
+  { href: "/cuenta", label: "Cuenta" },
 ];
 
 function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
@@ -126,13 +134,17 @@ function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
     loadFinance().then(setFinance).catch((e: Error) => setError(e.message));
   }, []);
   useEffect(reload, [reload]);
+  // La etiqueta theme-color vuelve a la de fábrica al recargar: se le repone el tema guardado.
+  useEffect(() => applyTheme(currentTheme()), [pathname]);
   const household = finance?.members.find((m) => m.user_id === uid)?.household_id;
   const solo = finance ? finance.members.filter((m) => m.household_id === household).length < 2 : false;
 
   return (
-    <div className="mx-auto max-w-[1200px] px-4 pb-16 sm:px-6">
-      <nav className="sticky top-4 z-10 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-line bg-card px-6 py-4 shadow-nav backdrop-blur sm:px-8">
-        <div className="flex gap-6">
+    // En angosto el espacio de abajo es el de la barra flotante.
+    <div className="mx-auto flow-root max-w-[1200px] px-4 pb-32 sm:px-6 md:pb-16">
+      {/* En angosto los enlaces van en la barra inferior; arriba solo queda «Míos | Ambos». */}
+      <nav className="mt-3 flex items-center justify-end gap-3 md:sticky md:top-4 md:z-10 md:mt-4 md:justify-between md:rounded-3xl md:border md:border-line md:bg-card md:px-8 md:py-4 md:shadow-nav md:backdrop-blur">
+        <div className="hidden gap-6 md:flex">
           {LINKS.map((link) => (
             <Link key={link.href} href={link.href}
               className={`text-base font-semibold ${pathname === link.href ? "text-accent" : "text-ink"}`}>
@@ -140,22 +152,19 @@ function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
             </Link>
           ))}
         </div>
-        <div className="flex items-center gap-3">
-          {solo ? null : (
-            <div className="flex rounded-full bg-mist p-1 text-sm font-semibold">
-              {(["mine", "both"] as const).map((value) => (
-                <button key={value} onClick={() => setScope(value)}
-                  className={`rounded-full px-3 py-1 ${scope === value ? "bg-card shadow-btn" : "text-muted"}`}>
-                  {value === "mine" ? "Míos" : "Ambos"}
-                </button>
-              ))}
-            </div>
-          )}
-          <button onClick={() => supabase.auth.signOut()} className="text-sm font-semibold text-muted">Salir</button>
-        </div>
+        {solo || FORMS.includes(pathname) || pathname.startsWith("/cuenta") ? null : (
+          <div className="flex rounded-full bg-mist p-1 text-sm font-semibold">
+            {(["mine", "both"] as const).map((value) => (
+              <button key={value} onClick={() => setScope(value)} aria-pressed={scope === value}
+                className={`rounded-full px-4 py-2 md:px-3 md:py-1 ${scope === value ? "bg-card-solid shadow-btn" : "text-muted"}`}>
+                {value === "mine" ? "Míos" : "Ambos"}
+              </button>
+            ))}
+          </div>
+        )}
       </nav>
 
-      <main className="mt-12">
+      <main className="mt-6 md:mt-12">
         {error ? (
           <Card>
             <p className="font-semibold">No se pudieron cargar los datos</p>
@@ -176,6 +185,7 @@ function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
           <p className="text-muted">Cargando…</p>
         )}
       </main>
+      {FORMS.includes(pathname) ? null : <Dock />}
     </div>
   );
 }

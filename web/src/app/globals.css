@@ -1,50 +1,75 @@
 @import "tailwindcss";
 
-/* Tokens de la app (mismos matices que Android). Claro por defecto; oscuro sigue al sistema. */
+/* «dark:» sigue al tema elegido (Oscuro o Minimal), no al del sistema. */
+@custom-variant dark (&:where(html:not([data-theme="light"]) *));
+
+/* Las tres apariencias de Android (ui/Theme.kt). Oscuro es la de entrada. */
 :root {
-  color-scheme: light;
-  --canvas: #ece8ff;
-  --bg-from: #e9e4ff;
-  --bg-to: #f6f3ff;
-  --card: #ffffff;
-  --ink: #1f1747;
-  --muted: #5d5683;
-  --line: #d9d2f5;
-  --mist: #e4defa;
-  --steel: #6a5af0;
-  --smoke: #7b7599;
-  --accent: #6a5af0;
+  color-scheme: dark;
+  --bg: linear-gradient(180deg, #0a2a4a 0%, #1a1442 50%, #4a1d4d 100%);
+  --canvas: #1a1442;
+  --card: rgba(255, 255, 255, 0.09);
+  --card-solid: #2a2362;
+  --dock: rgba(20, 16, 50, 0.92);
+  --ink: #ffffff;
+  --muted: #c3bfe0;
+  --line: rgba(255, 255, 255, 0.16);
+  --mist: rgba(255, 255, 255, 0.12);
+  --accent: #8b7cff;
   --accent-grad: linear-gradient(90deg, #7c6cff 0%, #ff6fa8 100%);
+  --on-accent: #ffffff;
+  --steel: #8b7cff;
+  --smoke: #a9a4cf;
   --voltage: #ffe45c;
   --on-voltage: #042939;
-  --sh-card: 0 9px 25px rgba(60, 40, 140, 0.12);
-  --sh-nav: 0 6px 16px rgba(60, 40, 140, 0.14), 0 1px 5px rgba(60, 40, 140, 0.09);
-  --sh-btn: 0 8px 20px rgba(124, 108, 255, 0.35);
+  --sh-card: 0 9px 25px rgba(0, 0, 0, 0.25);
+  --sh-nav: 0 6px 16px rgba(0, 0, 0, 0.4);
+  --sh-btn: 0 8px 20px rgba(124, 108, 255, 0.4);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --canvas: #1a1540;
-    --bg-from: #0b1b3a;
-    --bg-to: #3a1a4a;
-    --card: rgba(255, 255, 255, 0.07);
-    --ink: #f3f1ff;
-    --muted: #b4aedb;
-    --line: rgba(255, 255, 255, 0.14);
-    --mist: rgba(255, 255, 255, 0.12);
-    --steel: #8b7cff;
-    --smoke: #a39cc9;
-    --accent: #8b7cff;
-    --sh-card: 0 9px 25px rgba(0, 0, 0, 0.35);
-    --sh-nav: 0 6px 16px rgba(0, 0, 0, 0.4);
-    --sh-btn: 0 8px 20px rgba(124, 108, 255, 0.4);
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: linear-gradient(180deg, #eae3ff, #f4f0ff);
+  --canvas: #eae3ff;
+  --card: #ffffff;
+  --card-solid: #ffffff;
+  --dock: rgba(255, 255, 255, 0.94);
+  --ink: #1f1747;
+  --muted: #6b6490;
+  --line: rgba(0, 0, 0, 0.08);
+  --mist: #e4defa;
+  --accent: #5a3df0;
+  --accent-grad: linear-gradient(90deg, #6b4df0 0%, #ff6fa8 100%);
+  --steel: #5a3df0;
+  --smoke: #7b7599;
+  --sh-card: 0 9px 25px rgba(60, 40, 140, 0.12);
+  --sh-nav: 0 6px 16px rgba(60, 40, 140, 0.14);
+}
+
+:root[data-theme="minimal"] {
+  --bg: #0e0f13;
+  --canvas: #0e0f13;
+  --card: #15171d;
+  --card-solid: #2f333e;
+  --dock: rgba(21, 23, 29, 0.94);
+  --ink: #f2f3f5;
+  --muted: #a0a4b0;
+  --line: #262932;
+  --mist: #20232b;
+  --accent: #f2f3f5;
+  --accent-grad: linear-gradient(90deg, #f2f3f5, #f2f3f5);
+  --on-accent: #0e0f13;
+  --steel: #9aa3ff;
+  --smoke: #a0a4b0;
+  --sh-card: none;
+  --sh-btn: none;
 }
 
 @theme inline {
   --color-canvas: var(--canvas);
   --color-card: var(--card);
+  --color-card-solid: var(--card-solid);
+  --color-dock: var(--dock);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
@@ -52,6 +77,7 @@
   --color-steel: var(--steel);
   --color-smoke: var(--smoke);
   --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
   --color-voltage: var(--voltage);
   --color-on-voltage: var(--on-voltage);
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
@@ -61,14 +87,35 @@
 }
 
 body {
-  background: linear-gradient(180deg, var(--bg-from), var(--bg-to)) fixed, var(--canvas);
-  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
+  /* PWA en iPhone: el contenido queda fuera del notch; abajo lo reserva la barra flotante. */
+  padding-top: env(safe-area-inset-top);
 }
 
-/* PWA en iPhone: el contenido queda fuera del notch y de la barra de inicio. */
-body {
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+/* Degradado fijo: iOS ignora «background-attachment: fixed». */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
+}
+
+/* La barra de estado instalada escribe en blanco: en el tema claro necesita una franja oscura detrás. */
+:root[data-theme="light"] body::after {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top);
+  z-index: 30;
+  background: #1f1747;
+}
+
+/* Los menús de los <select> no heredan los colores del tema. */
+option {
+  background: var(--card-solid);
+  color: var(--ink);
 }

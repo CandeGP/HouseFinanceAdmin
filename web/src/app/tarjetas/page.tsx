@@ -1,20 +1,40 @@
 "use client";
 
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useFinance } from "@/components/Shell";
-import { Bar, Card, PageTitle, Tag } from "@/components/ui";
+import { Bar, Card, PageTitle, Tag, primaryButton } from "@/components/ui";
 import { cardAccent, cardLabel } from "@/lib/cards";
 import { dayLabel, mxn, payLabel, todayIso } from "@/lib/format";
 import { balanceMessage, compareBalance, debtTotal, dueLine, nextPayment } from "@/lib/plan";
+import { supabase } from "@/lib/supabase";
 
 export default function Tarjetas() {
-  const { finance, uid, scope, solo } = useFinance();
+  const { finance, uid, scope, solo, reload } = useFinance();
   const today = todayIso();
   const cards = finance.cards.filter((c) => scope === "both" || c.owner_id === uid);
   const ownerLabel = (id: string) => finance.members.find((m) => m.user_id === id)?.display_name ?? "—";
 
+  const [archived, setArchived] = useState<{ id: string; name: string; last4: string }[]>([]);
+
+  useEffect(() => {
+    supabase.from("cards").select("id,name,last4").eq("archived", true).eq("owner_id", uid)
+      .then(({ data }) => setArchived(data ?? []));
+  }, [uid, finance]);
+
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+
+  async function restore(id: string) {
+    setRestoreError(null);
+    const { data, error } = await supabase.from("cards").update({ archived: false }).eq("id", id).select("id");
+    if (error || !data?.length) return setRestoreError("No se pudo restaurar. Revisa tu conexión e intenta otra vez.");
+    reload();
+  }
+
   return (
     <>
       <PageTitle title="Tarjetas" subtitle="Ciclo actual, fecha de pago y uso del límite." />
+      <Link href="/tarjeta" className={`${primaryButton} mb-4 block text-center md:inline-block md:px-8`}>Agregar tarjeta</Link>
 
       <section className="grid gap-6 md:grid-cols-2">
         {cards.map((card) => {
@@ -122,13 +142,39 @@ export default function Tarjetas() {
                   })()}
                 </>
               ) : (
-                <p className="mt-6 text-muted">Sin ciclo calculado todavía.</p>
+                <p className="mt-6 text-muted">
+                  {card.kind === "debit" ? "Tarjeta de débito: no tiene corte, pago ni límite." : "Sin ciclo calculado todavía."}
+                </p>
               )}
+              {card.owner_id === uid ? (
+                <div className="mt-5 flex gap-2">
+                  {finance.payStatus[card.id] ? (
+                    <Link href={`/pagar?card=${card.id}`} className={`${primaryButton} flex-1 text-center`}>Pagar</Link>
+                  ) : null}
+                  <Link href={`/tarjeta?id=${card.id}`} className="flex-1 rounded-full border border-line bg-card py-3 text-center font-semibold">
+                    Editar
+                  </Link>
+                </div>
+              ) : null}
+              {card.frozen ? <p className="mt-2 text-sm text-muted">Congelada: no se ofrece al registrar gastos.</p> : null}
             </Card>
           );
         })}
         {cards.length === 0 ? <Card><p className="text-muted">No hay tarjetas registradas.</p></Card> : null}
       </section>
+
+      {archived.length > 0 ? (
+        <section className="mt-6">
+          <h2 className="mb-2 text-xs font-bold tracking-[0.08em] text-muted">ARCHIVADAS</h2>
+          {restoreError ? <p className="mb-2 text-sm text-red-600 dark:text-red-400">{restoreError}</p> : null}
+          {archived.map((c) => (
+            <Card key={c.id} className="mb-2 flex items-center justify-between !p-3.5">
+              <span>{c.name} ••{c.last4}</span>
+              <button onClick={() => restore(c.id)} className="py-2 font-semibold text-accent">Restaurar</button>
+            </Card>
+          ))}
+        </section>
+      ) : null}
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { GastosTabs } from "@/components/Dock";
 import { useFinance } from "@/components/Shell";
 import { Card, CardChip, PageTitle, Stat, Tag } from "@/components/ui";
 import { dayLabel, monthLabel, mxn } from "@/lib/format";
@@ -20,6 +21,7 @@ export default function Meses() {
         title="Compras a meses"
         subtitle="Lo que pagarás de mensualidades en los próximos meses, de estados de cuenta y de capturas a mano."
       />
+      <GastosTabs />
 
       <section className="grid gap-6 md:grid-cols-3">
         <Stat label="Te falta pagar" value={mxn(pending.amount)} hint={`${pending.installments} mensualidades`} />

@@ -1,148 +1,182 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { GastosTabs } from "@/components/Dock";
 import { useFinance } from "@/components/Shell";
-import { Card, CardChip, PageTitle, Tag, fieldClass } from "@/components/ui";
-import { EditTxDialog } from "@/components/EditTxDialog";
+import { Bar, Card, MonthCard, PageTitle, Tag, fieldClass } from "@/components/ui";
+import { cardLabel } from "@/lib/cards";
 import type { Tx } from "@/lib/data";
+import { currentMonth, dayLabel, mxn, shiftMonth, todayIso } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
-import { dayLabel, monthKey, monthLabel, mxn } from "@/lib/format";
+import {
+  categoryEmoji, dayTotals, filterAndSort, SORT_LABELS, spendingByCategory, type TxSort,
+} from "@/lib/transactions";
 
-type StatusFilter = "all" | "pending_review" | "confirmed";
+type Item = Tx & { notes: string | null };
+
+// Se conserva al ir a editar un gasto y volver.
+let lastView = { month: "", cardId: null as string | null, sort: "date" as TxSort, byCategory: false };
+
+const lastDayOf = (key: string) => {
+  const [y, m] = key.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+};
+const dayHeading = (iso: string) => {
+  const yesterday = new Date(`${todayIso()}T00:00:00Z`);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  if (iso === todayIso()) return "HOY";
+  return iso === yesterday.toISOString().slice(0, 10) ? "AYER" : dayLabel(iso).toUpperCase();
+};
 
 export default function Gastos() {
-  const { finance, uid, scope, solo, reload } = useFinance();
-  const [editing, setEditing] = useState<Tx | null>(null);
+  const { finance, uid, scope, reload } = useFinance();
+  const [view, setView] = useState(() => ({ ...lastView, month: lastView.month || currentMonth() }));
+  const [monthItems, setMonthItems] = useState<Item[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const [suggesting, setSuggesting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const change = (patch: Partial<typeof view>) => setView((v) => (lastView = { ...v, ...patch }));
+
+  useEffect(() => {
+    let stale = false;
+    setMonthItems(null);
+    setError(null);
+    supabase
+      .from("transactions")
+      .select("id,owner_id,card_id,category_id,merchant,amount,occurred_at,payment_mode,installments,installment_number,status,source,notes")
+      .gte("occurred_at", `${view.month}-01`)
+      .lte("occurred_at", lastDayOf(view.month))
+      .order("occurred_at", { ascending: false })
+      .then(({ data, error: failed }) => {
+        if (stale) return;
+        if (failed) setError("No se pudieron cargar los gastos. Revisa tu conexión.");
+        setMonthItems((data ?? []) as Item[]);
+      });
+    return () => { stale = true; };
+  }, [view.month, finance]);
 
   async function suggestCategories() {
     const household = finance.members.find((m) => m.user_id === uid)?.household_id;
     if (!household) return;
     setSuggesting(true);
     setNotice(null);
-    const { data, error } = await supabase.rpc("apply_category_suggestions", { p_household: household });
+    const { data, error: failed } = await supabase.rpc("apply_category_suggestions", { p_household: household });
     setSuggesting(false);
-    if (error) return setNotice("No se pudo categorizar. Intenta de nuevo.");
+    if (failed) return setNotice("No se pudo categorizar. Intenta de nuevo.");
     setNotice(`${data} gasto(s) categorizados`);
     reload();
   }
-  const [month, setMonth] = useState("all");
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [query, setQuery] = useState("");
 
-  const txs = finance.txs.filter((t) => scope === "both" || t.owner_id === uid);
-  // Mensualidades de compras a meses que se pagan en cada mes (también los futuros, que no tienen gastos).
-  const myCards = new Set(finance.cards.filter((c) => c.owner_id === uid).map((c) => c.id));
-  const scheduled = finance.msi.filter((m) => scope === "both" || myCards.has(m.card_id));
-  const months = [...new Set([...txs.map((t) => monthKey(t.occurred_at)), ...scheduled.map((m) => monthKey(m.due_date))])]
-    .sort()
-    .reverse();
-  const monthScheduled =
-    month === "all" ? [] : scheduled.filter((m) => monthKey(m.due_date) === month).sort((a, b) => b.amount - a.amount);
+  const cards = finance.cards.filter((c) => scope === "both" || c.owner_id === uid);
+  const cardId = cards.some((c) => c.id === view.cardId) ? view.cardId : null;
   const needle = query.trim().toLowerCase();
-
-  const rows = txs.filter(
-    (t) =>
-      (month === "all" || monthKey(t.occurred_at) === month) &&
-      (status === "all" || t.status === status) &&
-      (needle === "" || t.merchant.toLowerCase().includes(needle)),
+  const visible = (monthItems ?? []).filter(
+    (t) => (scope === "both" || t.owner_id === uid) && (needle === "" || t.merchant.toLowerCase().includes(needle)),
   );
-  const total = rows.reduce((sum, t) => sum + t.amount, 0);
+  const items = filterAndSort(visible, cardId, view.sort);
+  const total = items.filter((t) => t.status === "confirmed").reduce((sum, t) => sum + t.amount, 0);
+  const totals = dayTotals(items);
+  const categoryOf = (id: string | null) => finance.categories.find((c) => c.id === id);
+  const ownerName = (id: string) => finance.members.find((m) => m.user_id === id)?.display_name;
 
-  const cardOf = (id: string | null) => finance.cards.find((c) => c.id === id);
-  const categoryLabel = (id: string | null) => finance.categories.find((c) => c.id === id)?.name ?? "Sin categoría";
-  const ownerLabel = (id: string) => finance.members.find((m) => m.user_id === id)?.display_name ?? "—";
+  function row(t: Item) {
+    const mine = t.owner_id === uid;
+    const card = finance.cards.find((c) => c.id === t.card_id);
+    const category = categoryOf(t.category_id);
+    const detail = [card && cardLabel(card), category?.name, mine ? null : `de ${ownerName(t.owner_id) ?? "tu pareja"}`];
+    const body = (
+      <Card className="flex items-center gap-3 !p-3.5">
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-2xl bg-mist text-xl">
+          {categoryEmoji(category?.icon)}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold">{t.merchant}</span>
+          <span className="block truncate text-xs text-muted">{detail.filter(Boolean).join(" · ")}</span>
+          {t.payment_mode === "msi" ? (
+            <span className="block text-xs font-bold text-accent">
+              MSI · mensualidad {t.installment_number ?? 1} de {t.installments}
+            </span>
+          ) : null}
+          {t.notes ? <span className="line-clamp-2 text-sm text-muted">{t.notes}</span> : null}
+          {t.status === "pending_review" ? <Tag>Por revisar</Tag> : null}
+        </span>
+        <span className="whitespace-nowrap font-bold">{mxn(t.amount)}</span>
+      </Card>
+    );
+    return mine ? (
+      <Link key={t.id} href={`/gasto?id=${t.id}`} className="block">{body}</Link>
+    ) : (
+      <div key={t.id}>{body}</div>
+    );
+  }
+
+  const pill = (on: boolean) => `rounded-full border px-4 py-2 text-sm font-semibold ${on ? "border-2 border-accent" : "border-line bg-card"}`;
 
   return (
-    <>
-      <PageTitle title="Gastos" subtitle={`${rows.length} movimientos · ${mxn(total)}`} />
+    <div className="mx-auto max-w-2xl">
+      <PageTitle title="Gastos" />
+      <GastosTabs />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <input className={fieldClass} placeholder="Buscar comercio" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select className={fieldClass} value={month} onChange={(e) => setMonth(e.target.value)}>
-          <option value="all">Todos los meses</option>
-          {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+      <div className="grid grid-cols-2 gap-2">
+        <select className={fieldClass} aria-label="Tarjeta" value={cardId ?? ""} onChange={(e) => change({ cardId: e.target.value || null })}>
+          <option value="">Todas</option>
+          {cards.map((c) => <option key={c.id} value={c.id}>{cardLabel(c)}</option>)}
         </select>
-        <select className={fieldClass} value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
-          <option value="all">Todos los estados</option>
-          <option value="confirmed">Confirmados</option>
-          <option value="pending_review">Por revisar</option>
+        <select className={fieldClass} aria-label="Orden" value={view.sort} onChange={(e) => change({ sort: e.target.value as TxSort })}>
+          {Object.entries(SORT_LABELS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <button onClick={suggestCategories} disabled={suggesting}
-          className="rounded-full border border-steel px-4 py-2 text-sm font-semibold text-steel disabled:opacity-50">
+      <MonthCard month={view.month} total={total} hint={`${items.length} movimientos`}
+        onShift={(delta) => change({ month: shiftMonth(view.month, delta) })} />
+
+      <div className="mt-3 flex gap-2">
+        <button className={pill(!view.byCategory)} onClick={() => change({ byCategory: false })}>Lista</button>
+        <button className={pill(view.byCategory)} onClick={() => change({ byCategory: true })}>Por categoría</button>
+      </div>
+      <input className={`${fieldClass} mt-3`} placeholder="Buscar comercio" value={query} onChange={(e) => setQuery(e.target.value)} />
+
+      <div className="mt-3 flex flex-col gap-2">
+        {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+        {monthItems === null ? <p className="text-muted">Cargando…</p> : null}
+        {monthItems !== null && !error && items.length === 0 ? (
+          <Card>
+            <p className="font-semibold">Sin gastos este mes</p>
+            <p className="text-muted">Registra un gasto con el botón +.</p>
+          </Card>
+        ) : null}
+
+        {view.byCategory
+          ? spendingByCategory(items, finance.categories).map((slice) => (
+              <Card key={slice.label} className="!p-4">
+                <div className="mb-2 flex justify-between gap-3 font-semibold">
+                  <span>{slice.label}</span>
+                  <span>{mxn(slice.total)} · {Math.round(slice.pct)}%</span>
+                </div>
+                <Bar pct={slice.pct} />
+              </Card>
+            ))
+          : items.map((t, i) => (
+              <div key={t.id}>
+                {view.sort === "date" && items[i - 1]?.occurred_at !== t.occurred_at ? (
+                  <h2 className="flex justify-between px-1 pb-1.5 pt-2 text-xs font-bold tracking-[0.08em] text-muted">
+                    <span>{dayHeading(t.occurred_at)}</span>
+                    {totals[t.occurred_at] !== undefined ? <span>{mxn(totals[t.occurred_at])}</span> : null}
+                  </h2>
+                ) : null}
+                {row(t)}
+              </div>
+            ))}
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <button onClick={suggestCategories} disabled={suggesting} className={`${pill(false)} disabled:opacity-50`}>
           {suggesting ? "Categorizando…" : "Categorizar los que faltan"}
         </button>
         {notice ? <span className="text-sm text-muted">{notice}</span> : null}
       </div>
-
-      {monthScheduled.length > 0 ? (
-        <Card className="mb-6 p-0">
-          <div className="flex items-center justify-between gap-4 px-6 py-4">
-            <div>
-              <p className="font-semibold">Mensualidades programadas (compras a meses)</p>
-              <p className="text-sm text-muted">{monthScheduled.length} mensualidades · no cuentan como gasto nuevo</p>
-            </div>
-            <p className="text-lg font-bold tracking-[-0.03em]">{mxn(monthScheduled.reduce((s, m) => s + m.amount, 0))}</p>
-          </div>
-          <div className="divide-y divide-line border-t border-line">
-            {monthScheduled.map((m) => (
-              <div key={`${m.transaction_id}-${m.due_date}`} className="flex items-center justify-between gap-4 px-6 py-3">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{m.merchant}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-                    <span>Vence {dayLabel(m.due_date)}</span>
-                    {cardOf(m.card_id) ? <CardChip card={cardOf(m.card_id)!} /> : null}
-                    <Tag>
-                      MSI {m.installment_number}/{m.installments}
-                      {m.installment_number >= m.installments ? " · última" : ""}
-                    </Tag>
-                  </div>
-                </div>
-                <p className="font-semibold tracking-[-0.03em]">{mxn(m.amount)}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-      ) : null}
-
-      <Card className="divide-y divide-line p-0">
-        {rows.map((t) => (
-          <div key={t.id} onClick={() => (t.owner_id === uid ? setEditing(t) : undefined)}
-            className={`grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 px-6 py-4 md:grid-cols-[90px_1fr_220px_160px_auto] ${t.owner_id === uid ? "cursor-pointer hover:bg-mist" : ""}`}>
-            <p className="order-3 col-span-2 text-sm text-muted md:order-none md:col-span-1 md:self-center">{dayLabel(t.occurred_at)}</p>
-            <div className="order-1 min-w-0 md:order-none md:self-center">
-              <p className="truncate font-semibold">{t.merchant}</p>
-              {solo ? null : <p className="text-sm text-muted">{ownerLabel(t.owner_id)}</p>}
-            </div>
-            <div className="hidden md:block md:justify-self-start md:self-center">
-              {cardOf(t.card_id) ? <CardChip card={cardOf(t.card_id)!} /> : <span className="text-sm text-muted">Sin tarjeta</span>}
-            </div>
-            <div className="order-4 col-span-2 flex flex-wrap items-center gap-2 md:order-none md:col-span-1">
-              <Tag>{categoryLabel(t.category_id)}</Tag>
-              {t.payment_mode === "msi" ? <Tag>MSI {t.installment_number ?? 0}/{t.installments}</Tag> : null}
-              {t.status === "pending_review" ? <Tag>Por revisar</Tag> : null}
-            </div>
-            <p className="order-2 whitespace-nowrap text-right font-semibold tracking-[-0.03em] md:order-none md:self-center">−{mxn(t.amount)}</p>
-          </div>
-        ))}
-        {rows.length === 0 ? <p className="p-6 text-muted">Nada coincide con los filtros.</p> : null}
-      </Card>
-
-      {editing ? (
-        <EditTxDialog
-          tx={editing}
-          categories={finance.categories}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            reload();
-          }}
-        />
-      ) : null}
-    </>
+    </div>
   );
 }

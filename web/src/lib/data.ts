@@ -1,7 +1,7 @@
 import { supabase } from "./supabase";
 
-export interface Member { user_id: string; display_name: string; household_id: string }
-export interface Category { id: string; name: string }
+export interface Member { user_id: string; display_name: string; household_id: string; role: "admin" | "member" }
+export interface Category { id: string; name: string; icon: string | null }
 
 export interface Card {
   id: string;
@@ -15,6 +15,10 @@ export interface Card {
   credit_limit: number;
   cutoff_day: number;
   due_day: number;
+  /** Congelada: no se ofrece al registrar gastos nuevos. */
+  frozen: boolean;
+  kind: "credit" | "debit";
+  brand: string | null;
 }
 
 export interface Tx {
@@ -125,12 +129,12 @@ export async function loadFinance(): Promise<Finance> {
   since.setMonth(since.getMonth() - MONTHS_BACK);
 
   const [members, cards, categories, txs] = await Promise.all([
-    supabase.from("members").select("user_id,display_name,household_id"),
+    supabase.from("members").select("user_id,display_name,household_id,role"),
     supabase
       .from("cards")
-      .select("id,owner_id,name,bank,last4,color,monthly_budget,has_cashback,credit_limit,cutoff_day,due_day")
+      .select("id,owner_id,name,bank,last4,color,monthly_budget,has_cashback,credit_limit,cutoff_day,due_day,frozen,kind,brand")
       .eq("archived", false),
-    supabase.from("categories").select("id,name"),
+    supabase.from("categories").select("id,name,icon").order("name"),
     supabase
       .from("transactions")
       .select(
@@ -183,7 +187,7 @@ interface Snapshots { estimates: Record<string, Estimate>; payStatus: Record<str
 async function loadSnapshots(cards: Card[]): Promise<Snapshots> {
   const { data, error } = await supabase.rpc("card_snapshots");
   if (!error) {
-    const ids = new Set(cards.map((c) => c.id));
+    const ids = new Set(cards.filter((c) => c.kind !== "debit").map((c) => c.id));
     const estimates: Record<string, Estimate> = {};
     const payStatus: Record<string, PayStatus> = {};
     for (const row of (data ?? []) as SnapshotRow[]) {
@@ -206,7 +210,7 @@ async function loadSnapshots(cards: Card[]): Promise<Snapshots> {
   }
 
   const estimatePairs = await Promise.all(
-    cards.map(async (card) => {
+    cards.filter((c) => c.kind !== "debit").map(async (card) => {
       const { data: est, error: e } = await supabase.rpc("card_cycle_estimate", { p_card_id: card.id });
       if (e) throw new Error(e.message);
       const row = (est as Estimate[] | null)?.[0];
