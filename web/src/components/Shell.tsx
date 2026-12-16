@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { Session } from "@supabase/supabase-js";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import type { Session, User } from "@supabase/supabase-js";
 import { loadFinance, type Finance } from "@/lib/data";
-import { signInThroughRateLimit } from "@/lib/login";
 import { configured, supabase } from "@/lib/supabase";
 import { Dock } from "./Dock";
 import { applyTheme, currentTheme } from "@/lib/theme";
-import { Card, fieldClass, primaryButton } from "./ui";
+import { Auth, Centered } from "./Auth";
+import { FirstRun, HouseholdSetup, Tour } from "./Onboarding";
+import { Card, primaryButton } from "./ui";
 
 export type Scope = "mine" | "both";
 
@@ -44,12 +45,8 @@ export function Shell({ children }: { children: ReactNode }) {
   if (pathname === "/descargar") return <>{children}</>; // página pública: no pide sesión
   if (!configured) return <Setup />;
   if (session === undefined) return null;
-  if (!session) return <Login />;
-  return <Workspace uid={session.user.id}>{children}</Workspace>;
-}
-
-function Centered({ children }: { children: ReactNode }) {
-  return <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6">{children}</main>;
+  if (!session) return <Auth />;
+  return <Workspace key={session.user.id} user={session.user}>{children}</Workspace>;
 }
 
 function Setup() {
@@ -62,50 +59,6 @@ function Setup() {
           pública (<code>npx supabase status</code>).
         </p>
       </Card>
-    </Centered>
-  );
-}
-
-function Login() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError(null);
-    setError(await signInThroughRateLimit(email, password));
-    setBusy(false);
-  }
-
-  async function google() {
-    setError(null);
-    const { error: failed } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin },
-    });
-    if (failed) setError("No se pudo entrar con Google. Intenta otra vez.");
-  }
-
-  return (
-    <Centered>
-      <h1 className="text-[44px] font-bold leading-[0.95] tracking-[-0.05em] [word-spacing:0.08em]">Finanzas en pareja</h1>
-      <p className="-mt-3 text-lg text-muted">Inicia sesión con tu cuenta de la app.</p>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <input className={fieldClass} type="email" name="email" placeholder="Correo" autoComplete="email" value={email}
-          onChange={(e) => setEmail(e.target.value)} required />
-        <input className={fieldClass} type="password" name="password" placeholder="Contraseña" autoComplete="current-password"
-          value={password} onChange={(e) => setPassword(e.target.value)} required />
-        {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-        <button className={primaryButton} disabled={busy}>{busy ? "Entrando…" : "Entrar"}</button>
-      </form>
-      {process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "true" ? (
-        <button onClick={google} className="rounded-full border border-line bg-card px-4 py-3 font-semibold shadow-btn">
-          Continuar con Google
-        </button>
-      ) : null}
     </Centered>
   );
 }
@@ -123,8 +76,17 @@ const LINKS = [
   { href: "/cuenta", label: "Cuenta" },
 ];
 
-function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
+function Workspace({ user, children }: { user: User; children: ReactNode }) {
+  const uid = user.id;
   const pathname = usePathname();
+  // La marca vive en la cuenta: el recorrido sale una sola vez aunque cambie de dispositivo.
+  const [toured, setToured] = useState(Boolean(user.user_metadata.web_tour_seen));
+  const [firstRun, setFirstRun] = useState(false);
+  const finishTour = () => {
+    setToured(true);
+    setFirstRun(false);
+    supabase.auth.updateUser({ data: { web_tour_seen: true } });
+  };
   const [finance, setFinance] = useState<Finance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>("mine");
@@ -138,11 +100,14 @@ function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
   useEffect(() => applyTheme(currentTheme()), [pathname]);
   const household = finance?.members.find((m) => m.user_id === uid)?.household_id;
   const solo = finance ? finance.members.filter((m) => m.household_id === household).length < 2 : false;
+  // Alta y recorrido ocupan la pantalla: sin navegación que los salte.
+  const onboarding = finance !== null && (!household || firstRun || !toured);
 
   return (
     // En angosto el espacio de abajo es el de la barra flotante.
     <div className="mx-auto flow-root max-w-[1200px] px-4 pb-32 sm:px-6 md:pb-16">
       {/* En angosto los enlaces van en la barra inferior; arriba solo queda «Míos | Ambos». */}
+      {onboarding ? null : (
       <nav className="mt-3 flex items-center justify-end gap-3 md:sticky md:top-4 md:z-10 md:mt-4 md:justify-between md:rounded-3xl md:border md:border-line md:bg-card md:px-8 md:py-4 md:shadow-nav md:backdrop-blur">
         <div className="hidden gap-6 md:flex">
           {LINKS.map((link) => (
@@ -163,6 +128,7 @@ function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
           </div>
         )}
       </nav>
+      )}
 
       <main className="mt-6 md:mt-12">
         {error ? (
@@ -172,20 +138,16 @@ function Workspace({ uid, children }: { uid: string; children: ReactNode }) {
             <button className={`${primaryButton} mt-4`} onClick={reload}>Reintentar</button>
           </Card>
         ) : finance && !household ? (
-          <Card>
-            <p className="font-semibold">Esta cuenta todavía no tiene hogar</p>
-            <p className="mt-1 text-muted">
-              Créalo o únete con un código desde la app de Android. Si ya tenías uno, sal y entra con el correo de siempre.
-            </p>
-            <button className={`${primaryButton} mt-4`} onClick={() => supabase.auth.signOut()}>Salir</button>
-          </Card>
+          <HouseholdSetup user={user} onDone={(created) => { setFirstRun(created); setFinance(null); reload(); }} />
         ) : finance ? (
-          <Ctx.Provider value={{ finance, uid, scope, solo, reload }}>{children}</Ctx.Provider>
+          <Ctx.Provider value={{ finance, uid, scope, solo, reload }}>
+            {firstRun ? <FirstRun onFinish={finishTour} /> : toured ? children : <Tour onFinish={finishTour} />}
+          </Ctx.Provider>
         ) : (
           <p className="text-muted">Cargando…</p>
         )}
       </main>
-      {FORMS.includes(pathname) ? null : <Dock />}
+      {onboarding || FORMS.includes(pathname) ? null : <Dock />}
     </div>
   );
 }

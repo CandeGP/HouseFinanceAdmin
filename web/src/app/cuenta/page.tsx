@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useFinance } from "@/components/Shell";
 import { Card, PageTitle } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { applyTheme, currentTheme, THEMES, type ThemeId } from "@/lib/theme";
+import { ThemePicker } from "@/components/ThemePicker";
 
 const section = "mb-2 mt-6 text-xs font-bold tracking-[0.08em] text-muted";
 
@@ -17,13 +17,11 @@ const GENERAL = [
 
 export default function Cuenta() {
   const { finance, uid } = useFinance();
-  const [theme, setTheme] = useState<ThemeId>("dark");
   const [showInstall, setShowInstall] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    setTheme(currentTheme());
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone;
     setShowInstall(!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent));
   }, []);
@@ -94,15 +92,7 @@ export default function Cuenta() {
       </Card>
 
       <h2 className={section}>APARIENCIA</h2>
-      <div role="radiogroup" aria-label="Apariencia" className="grid grid-cols-3 gap-2">
-        {THEMES.map((t) => (
-          <button key={t.id} role="radio" aria-checked={theme === t.id}
-            onClick={() => { applyTheme(t.id); setTheme(t.id); }}
-            className={`rounded-2xl border bg-card px-3 py-4 font-semibold ${theme === t.id ? "border-2 border-accent" : "border-line"}`}>
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <ThemePicker />
 
       <h2 className={section}>GENERAL</h2>
       <Card className="!p-0">

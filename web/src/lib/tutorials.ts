@@ -1,0 +1,89 @@
+// Solo lo que la web ya hace; cada pantalla nueva agrega aquí su guía (misma redacción que Android).
+export const TUTORIALS = [
+  {
+    title: "Registrar un gasto",
+    summary: "Anota un gasto en segundos.",
+    steps: [
+      "Toca el botón +.",
+      "Escribe el monto y el comercio.",
+      "Elige la tarjeta y la categoría.",
+      "Toca Guardar gasto. Aparece en Gastos.",
+    ],
+  },
+  {
+    title: "Corregir o borrar un gasto",
+    summary: "Cambia cualquier dato de lo ya registrado.",
+    steps: [
+      "Ve a Gastos y toca el gasto. Solo puedes editar los tuyos.",
+      "Cambia lo que haga falta y toca Guardar gasto.",
+      "Para borrarlo, baja y toca Eliminar gasto.",
+    ],
+  },
+  {
+    title: "Copiar un ticket",
+    summary: "Ten la foto a la vista mientras capturas.",
+    steps: [
+      "Toca + y baja hasta Foto del ticket.",
+      "Toma una foto o elígela de tu fototeca.",
+      "Copia los datos mirando la foto.",
+      "Guarda. La foto no se sube ni se guarda.",
+    ],
+  },
+  {
+    title: "Registrar un pago en efectivo o transferencia",
+    summary: "Con su fecha, hora y comprobante.",
+    steps: [
+      "Ve a Gastos, pestaña Efectivo, y toca Registrar pago.",
+      "Escribe el monto, el concepto, la fecha y la hora.",
+      "Adjunta el comprobante si lo tienes.",
+      "Toca Guardar pago. Lo ves en la pestaña Efectivo.",
+    ],
+  },
+  {
+    title: "Registrar una tarjeta",
+    summary: "Para ver cuánto debes y cuándo pagar.",
+    steps: [
+      "Ve a Tarjetas y toca Agregar tarjeta.",
+      "Escribe el apodo y los últimos 4 dígitos. Nunca guardamos el número completo.",
+      "Indica el día de corte, el día de pago y el límite.",
+      "Toca Guardar tarjeta.",
+    ],
+  },
+  {
+    title: "Pagar una tarjeta",
+    summary: "Registra el abono para que tu saldo se actualice.",
+    steps: [
+      "Ve a Tarjetas y, en la tarjeta que pagaste, toca Pagar.",
+      "Revisa el monto, la fecha y si fue transferencia o efectivo.",
+      "Toca Guardar pago. El corte queda marcado como pagado.",
+    ],
+  },
+  {
+    title: "Compras a meses",
+    summary: "Mira cuánto pagarás de mensualidades.",
+    steps: [
+      "Al registrar un gasto, elige A meses e indica cuántas mensualidades.",
+      "Ve a Gastos y abre la pestaña A meses.",
+      "Ahí ves el total de cada mes y cuántas mensualidades te faltan.",
+    ],
+  },
+  {
+    title: "Presupuestos por categoría",
+    summary: "Ponte un tope mensual y mira cómo vas.",
+    steps: [
+      "Ve a Cuenta y entra a Presupuestos por categoría.",
+      "Toca una categoría y escribe tu tope del mes.",
+      "La barra avisa al llegar al 80% y al pasarte.",
+    ],
+  },
+  {
+    title: "Cambiar la apariencia",
+    summary: "Oscuro, claro o minimal.",
+    steps: ["Ve a Cuenta y busca Apariencia.", "Toca el tema que prefieras. Se aplica al instante en este equipo."],
+  },
+  {
+    title: "Instalar en tu iPhone",
+    summary: "Para abrirla como una app.",
+    steps: ["Abre esta página en Safari.", "Toca el botón Compartir.", "Elige «Agregar a inicio».", "Ábrela desde el icono nuevo."],
+  },
+];
