@@ -206,7 +206,7 @@ Authentication si no quieres confirmar correos.
 
 ## Estado
 
-Publicado: app Android 1.22.0 (la 1.23.0, con "Puedes gastar hoy" y CSV, está compilada pero sin publicar; incluye metas de ahorro, búsqueda global y el aviso que sugiere abonar un
+Publicado: app Android 1.23.0 (con "Puedes gastar hoy" y CSV; desde la 1.22.0 incluye metas de ahorro, búsqueda global y el aviso que sugiere abonar un
 préstamo cuando recibes una transferencia de quien te debe; los patrones de esa detección son genéricos y
 faltan notificaciones reales de bancos para afinarlos) y la web/PWA con las funciones de arriba.
 
