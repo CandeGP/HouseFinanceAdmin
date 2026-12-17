@@ -10,5 +10,5 @@ test("tres meses con monto parecido es un cargo recurrente; dos meses o montos d
     tx("Gimnasio", 500, "2026-11-01"), tx("Gimnasio", 500, "2026-12-01"),
     tx("Súper", 100, "2026-10-02"), tx("Súper", 900, "2026-11-09"), tx("Súper", 400, "2026-12-03"),
   ], "2026-12-16");
-  assert.deepEqual(found, [{ merchant: "MUSICA", amount: 115, nextExpected: "2027-01-05" }]);
+  assert.deepEqual(found, [{ merchant: "MUSICA", amount: 115, nextExpected: "2027-01-05", lastDate: "2026-12-05", cardId: null, categoryId: null }]);
 });

@@ -5,9 +5,27 @@ export interface RecurringTx {
   occurred_at: string;
   status: string;
   payment_mode: string;
+  card_id?: string | null;
+  category_id?: string | null;
 }
 
-export interface RecurringCharge { merchant: string; amount: number; nextExpected: string }
+export interface RecurringCharge {
+  merchant: string;
+  amount: number;
+  nextExpected: string;
+  lastDate: string;
+  /** Lo más usado en ese comercio: sirve para dejar la regla ya con tarjeta y categoría. */
+  cardId: string | null;
+  categoryId: string | null;
+}
+
+export const merchantName = (merchant: string) => merchant.normalize("NFD").replace(/\p{Mn}+/gu, "").toLowerCase().replace(/[^a-z]/g, "");
+
+const mostCommon = (values: (string | null | undefined)[]): string | null => {
+  const counts = new Map<string, number>();
+  for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+};
 
 const LOOKBACK_MONTHS = 6;
 const MIN_MONTHS = 3;
@@ -27,14 +45,12 @@ function addMonths(iso: string, months: number): string {
   return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
 }
 
-const key = (merchant: string) => merchant.normalize("NFD").replace(/\p{Mn}+/gu, "").toLowerCase().replace(/[^a-z]/g, "");
-
 export function detectRecurring(txs: RecurringTx[], today: string): RecurringCharge[] {
   const since = addMonths(today, -LOOKBACK_MONTHS);
   const groups = new Map<string, RecurringTx[]>();
   for (const t of txs) {
     const day = t.occurred_at.slice(0, 10);
-    const name = key(t.merchant);
+    const name = merchantName(t.merchant);
     if (!name || t.status !== "confirmed" || t.payment_mode !== "contado" || day <= since || day > today) continue;
     groups.set(name, [...(groups.get(name) ?? []), { ...t, occurred_at: day }]);
   }
@@ -50,7 +66,10 @@ export function detectRecurring(txs: RecurringTx[], today: string): RecurringCha
       if (dayNumber(today) - dayNumber(last.occurred_at) > ACTIVE_DAYS) return [];
       const next = addMonths(last.occurred_at, 1);
       const away = dayNumber(next) - dayNumber(today);
-      return away < -GRACE_DAYS || away > HORIZON_DAYS ? [] : [{ merchant: last.merchant.trim(), amount: typical, nextExpected: next }];
+      return away < -GRACE_DAYS || away > HORIZON_DAYS ? [] : [{
+        merchant: last.merchant.trim(), amount: typical, nextExpected: next, lastDate: last.occurred_at,
+        cardId: mostCommon(group.map((t) => t.card_id)), categoryId: mostCommon(group.map((t) => t.category_id)),
+      }];
     })
     .sort((a, b) => a.nextExpected.localeCompare(b.nextExpected));
 }

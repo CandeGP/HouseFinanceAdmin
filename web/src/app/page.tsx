@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { RecurringCard, type Rule } from "@/components/RecurringCard";
 import { useFinance } from "@/components/Shell";
 import { Bar, Card, CardChip, PageTitle, Tag, fieldClass } from "@/components/ui";
 import { dailyAllowance } from "@/lib/allowance";
@@ -15,7 +16,6 @@ import { parseAmount, spendingByCategory } from "@/lib/transactions";
 
 const RECENT = 8;
 const DONUT_SLICES = 4;
-const RECURRING_SHOWN = 4;
 const SLICE_COLORS = ["#8b7cff", "#ff6fa8", "#3dd6d0", "#ffb547", "#8a8fa3"];
 
 /** Lo que vence en una quincena; al tocarla se listan las tarjetas que la forman. */
@@ -130,11 +130,12 @@ function Entry({ href, title, detail }: { href: string; title: string; detail: s
 }
 
 export default function Resumen() {
-  const { finance, uid, scope, solo } = useFinance();
+  const { finance, uid, scope, solo, reload } = useFinance();
   const visible = (owner: string) => scope === "both" || owner === uid;
   const [loans, setLoans] = useState<{ loans: Loan[]; repayments: Repayment[] }>({ loans: [], repayments: [] });
   const [open, setOpen] = useState<"first" | "second" | null>(null);
   const [income, setIncome] = useState<number | null>(null);
+  const [rules, setRules] = useState<Rule[]>([]);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -142,6 +143,20 @@ export default function Resumen() {
       setIncome(value > 0 ? value : null);
     });
   }, []);
+
+  // Cargos fijos confirmados: primero se crean los de este mes (van a Por revisar) y luego se leen las reglas.
+  // Si la tabla o la función no responden, el resto del resumen sigue igual.
+  const loadRules = useCallback(async () => {
+    const { data } = await supabase.from("recurring_rules").select("id,merchant,amount,day_of_month").eq("owner_id", uid);
+    setRules((data ?? []) as Rule[]);
+  }, [uid]);
+  useEffect(() => {
+    supabase.rpc("materialize_recurring").then(({ data }) => {
+      if (Number(data) > 0) reload();
+      loadRules();
+    });
+    // «reload» no va en las dependencias: cambia al recargar y repetiría la llamada.
+  }, [loadRules]);
 
   // Si los préstamos no cargan, el resto del resumen sigue funcionando.
   useEffect(() => {
@@ -159,11 +174,12 @@ export default function Resumen() {
   const monthTotal = monthTxs.reduce((sum, t) => sum + t.amount, 0);
   const pending = finance.txs.filter((t) => t.status === "pending_review" && t.owner_id === uid).length;
   const owed = loanTotals(loanViews(loans.loans.filter((l) => visible(l.owner_id)), loans.repayments));
-  const recurring = detectRecurring(txs, today);
+  const household = finance.members.find((m) => m.user_id === uid)!.household_id;
   const mine = txs.filter((t) => t.owner_id === uid);
+  const myRecurring = detectRecurring(mine, today);
   const monthEnd = `${month}-31`;
   const mySpent = mine.filter((t) => t.status === "confirmed" && monthKey(t.occurred_at) === month).reduce((sum, t) => sum + t.amount, 0);
-  const myCommitted = detectRecurring(mine, today).filter((c) => c.nextExpected <= monthEnd).reduce((sum, c) => sum + c.amount, 0);
+  const myCommitted = myRecurring.filter((c) => c.nextExpected <= monthEnd).reduce((sum, c) => sum + c.amount, 0);
 
   const ranked = cards
     .flatMap((card) => {
@@ -241,19 +257,7 @@ export default function Resumen() {
         </div>
       </section>
 
-      {recurring.length > 0 ? (
-        <Card className="mt-4 !p-5">
-          <p className="font-bold">Próximos cargos (estimado)</p>
-          <p className="text-sm text-muted">{mxn(recurring.reduce((sum, c) => sum + c.amount, 0))} comprometidos</p>
-          {recurring.slice(0, RECURRING_SHOWN).map((c) => (
-            <div key={c.merchant} className="mt-2 flex justify-between gap-3 text-sm">
-              <span className="truncate font-semibold">{c.merchant}</span>
-              <span className="shrink-0">~{dayLabel(c.nextExpected)} · {mxn(c.amount)}</span>
-            </div>
-          ))}
-          {recurring.length > RECURRING_SHOWN ? <p className="mt-2 text-sm text-muted">y {recurring.length - RECURRING_SHOWN} más</p> : null}
-        </Card>
-      ) : null}
+      <RecurringCard charges={myRecurring} rules={rules} household={household} uid={uid} onChange={loadRules} />
 
       {ranked.length > 0 ? <h2 className="mb-3 mt-8 text-xl font-semibold">Tarjetas por pagar</h2> : null}
       <section className="grid gap-3 md:grid-cols-2 md:gap-6">
