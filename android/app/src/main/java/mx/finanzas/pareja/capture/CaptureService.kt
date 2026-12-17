@@ -26,6 +26,11 @@ import mx.finanzas.pareja.domain.RawNotification
 import mx.finanzas.pareja.domain.chargeAlertsFor
 import mx.finanzas.pareja.domain.inferCardLast4
 import mx.finanzas.pareja.domain.parseCharge
+import mx.finanzas.pareja.domain.suggestRepayment
+import mx.finanzas.pareja.domain.repaymentSuggestionAlert
+import mx.finanzas.pareja.domain.parseIncomingTransfer
+import mx.finanzas.pareja.domain.buildLoanViews
+import mx.finanzas.pareja.domain.IncomingTransfer
 
 /**
  * Lee las notificaciones de Billetera de Google y de apps de bancos/fintech (paquetes conocidos o
@@ -45,10 +50,14 @@ class CaptureService : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
         val app = application as FinanzasApp
 
-        val charge = parseCharge(
-            RawNotification(sbn.packageName, title, text, Instant.fromEpochMilliseconds(sbn.postTime), appLabel(extras)),
-        )
+        val raw = RawNotification(sbn.packageName, title, text, Instant.fromEpochMilliseconds(sbn.postTime), appLabel(extras))
+        val charge = parseCharge(raw)
         if (charge == null) {
+            // Una transferencia recibida puede ser el pago de un préstamo: se sugiere el abono, nunca se registra solo.
+            parseIncomingTransfer(raw)?.let { transfer ->
+                scope.launch { runCatching { suggestLoanRepayment(app, transfer, sbn.postTime) } }
+                return
+            }
             // Con monto pero sin reconocer: se guarda solo en el teléfono para afinar parsers.
             if (text != null && text.contains('$')) {
                 app.unparsedLog.add(UnparsedNotification(sbn.packageName, title, text, sbn.postTime))
@@ -60,6 +69,15 @@ class CaptureService : NotificationListenerService() {
             app.captureStore.enqueue(charge)
             CaptureSync.flush(app)
         }
+    }
+
+    private suspend fun suggestLoanRepayment(app: FinanzasApp, transfer: IncomingTransfer, receivedAt: Long) {
+        if (!AlertPrefs.isEnabled(app)) return
+        val repo = app.repository
+        val userId = repo.currentUserId() ?: return
+        val views = buildLoanViews(repo.loans().filter { it.ownerId == userId }, repo.loanRepayments())
+        val match = suggestRepayment(transfer, views) ?: return
+        AlertNotifier.post(app, repaymentSuggestionAlert(transfer, match, receivedAt))
     }
 
     /** Nombre visible de la app emisora; viene en los extras, así no hace falta visibilidad de paquetes. */
