@@ -2,6 +2,7 @@
 
 import { LockGate } from "@/components/LockGate";
 import { listenInstall } from "@/lib/install";
+import { clearOffline, flushQueue, loadSnapshot, queuedExpenses, saveSnapshot } from "@/lib/offline";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
@@ -39,6 +40,12 @@ export function Shell({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
 
   useEffect(listenInstall, []);
+  // Sin conexión la app abre con lo ya visitado; el service worker solo se registra en producción.
+  useEffect(() => {
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") navigator.serviceWorker.register("/sw.js").catch(() => {});
+    const { data } = supabase.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT") clearOffline(); });
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -98,12 +105,26 @@ function Workspace({ user, children }: { user: User; children: ReactNode }) {
   const [finance, setFinance] = useState<Finance | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [scope, setScope] = useState<Scope>("mine");
+  const [offline, setOffline] = useState(false);
+  const [queued, setQueued] = useState(() => queuedExpenses().length);
 
   const reload = useCallback(() => {
     setError(null);
-    loadFinance().then(setFinance).catch((e: Error) => setError(e.message));
-  }, []);
+    // Primero se envían los gastos que quedaron esperando; si todo sale bien se cargan los datos al día.
+    flushQueue(async (row) => !(await supabase.from("transactions").upsert(row, { onConflict: "id", ignoreDuplicates: true })).error)
+      .then(() => setQueued(queuedExpenses().length))
+      .then(loadFinance)
+      .then((fresh) => { saveSnapshot(uid, fresh); setOffline(false); setFinance(fresh); })
+      .catch((e: Error) => {
+        const last = loadSnapshot<Finance>(uid);
+        if (last) { setOffline(true); setFinance(last); } else setError(e.message);
+      });
+  }, [uid]);
   useEffect(reload, [reload]);
+  useEffect(() => {
+    window.addEventListener("online", reload);
+    return () => window.removeEventListener("online", reload);
+  }, [reload]);
   // La etiqueta theme-color vuelve a la de fábrica al recargar: se le repone el tema guardado.
   useEffect(() => applyTheme(currentTheme()), [pathname]);
   const household = finance?.members.find((m) => m.user_id === uid)?.household_id;
@@ -137,6 +158,14 @@ function Workspace({ user, children }: { user: User; children: ReactNode }) {
         )}
       </nav>
       )}
+
+      {offline || queued > 0 ? (
+        <p role="status" className="mt-3 rounded-2xl border border-line bg-card px-4 py-2 text-sm">
+          {offline ? "Sin conexión: ves lo último que se guardó en este dispositivo." : ""}
+          {queued > 0 ? ` ${queued} gasto(s) por enviar al volver la conexión.` : ""}
+          {offline ? <button className="ml-2 font-semibold text-accent" onClick={reload}>Reintentar</button> : null}
+        </p>
+      ) : null}
 
       <main className="mt-6 md:mt-12">
         {error ? (

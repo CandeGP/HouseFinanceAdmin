@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AlertsCard } from "@/components/AlertsCard";
+import { setAside } from "@/lib/goals";
 import { RecurringCard, type Rule } from "@/components/RecurringCard";
 import { useFinance } from "@/components/Shell";
 import { Bar, Card, CardChip, PageTitle, Tag, fieldClass } from "@/components/ui";
@@ -136,6 +137,8 @@ export default function Resumen() {
   const [open, setOpen] = useState<"first" | "second" | null>(null);
   const [income, setIncome] = useState<number | null>(null);
   const [rules, setRules] = useState<Rule[]>([]);
+  // Lo que se aparta al mes para tus metas de ahorro; si la tabla no responde, no resta nada.
+  const [reserve, setReserve] = useState(0);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -143,6 +146,11 @@ export default function Resumen() {
       setIncome(value > 0 ? value : null);
     });
   }, []);
+
+  useEffect(() => {
+    supabase.from("savings_goals").select("target_amount,saved_amount,due_on").eq("owner_id", uid)
+      .then(({ data }) => setReserve((data ?? []).reduce((sum, g) => sum + setAside(g, todayIso()).perMonth, 0)));
+  }, [uid, finance]);
 
   // Cargos fijos confirmados: primero se crean los de este mes (van a Por revisar) y luego se leen las reglas.
   // Si la tabla o la función no responden, el resto del resumen sigue igual.
@@ -245,7 +253,7 @@ export default function Resumen() {
 
       <AlertsCard finance={finance} uid={uid} today={today} />
 
-      <section className="mt-4"><AllowanceCard income={income} spent={mySpent} committed={myCommitted} today={today} /></section>
+      <section className="mt-4"><AllowanceCard income={income} spent={mySpent} committed={myCommitted + reserve} today={today} /></section>
 
       <section className="mt-4 grid gap-3 lg:grid-cols-2 lg:gap-6">
         {monthTotal > 0 ? <SpendCard month={monthLabel(month)} slices={slices} total={monthTotal} /> : null}

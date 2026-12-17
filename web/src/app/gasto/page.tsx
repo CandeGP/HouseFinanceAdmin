@@ -7,6 +7,8 @@ import { useFinance } from "@/components/Shell";
 import { Card, fieldClass, primaryButton } from "@/components/ui";
 import { cardAccent, cardLabel } from "@/lib/cards";
 import { todayIso } from "@/lib/format";
+import { queueExpense } from "@/lib/offline";
+import { EVIDENCE_TYPES, evidencePath, MAX_EVIDENCE_BYTES } from "@/lib/payments";
 import { supabase } from "@/lib/supabase";
 import {
   categoryEmoji, mostUsedIds, suggestForMerchant, suggestedCategoryIds, SUGGESTION_LOOKBACK_DAYS, TOP_SUGGESTIONS,
@@ -18,6 +20,8 @@ const emptyDraft = (): Draft => ({
   mode: "contado", installmentsText: "", installmentNumberText: "", notes: "",
 });
 
+const EVIDENCE_BUCKET = "evidence";
+const SIGNED_SECONDS = 300;
 const SAVE_FAILED = "No se pudo guardar. Revisa tu conexión e intenta otra vez.";
 const chip = (on: boolean) => `rounded-2xl border bg-card px-3 py-2.5 text-sm font-semibold ${on ? "border-2 border-accent" : "border-line"}`;
 const label = "mb-2 mt-5 text-xs font-bold tracking-[0.08em] text-muted";
@@ -59,6 +63,8 @@ function Gasto({ id }: { id: string | null }) {
   const [allCategories, setAllCategories] = useState(false);
   const [allCards, setAllCards] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [saved, setSaved] = useState<{ path: string; url: string | null } | null>(null);
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo); }, [photo]);
 
@@ -66,7 +72,7 @@ function Gasto({ id }: { id: string | null }) {
     if (!id) return;
     supabase
       .from("transactions")
-      .select("owner_id,card_id,category_id,merchant,amount,occurred_at,payment_mode,installments,installment_number,notes")
+      .select("owner_id,card_id,category_id,merchant,amount,occurred_at,payment_mode,installments,installment_number,notes,evidence_path")
       .eq("id", id)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -78,6 +84,10 @@ function Gasto({ id }: { id: string | null }) {
         if (data.owner_id !== uid) {
           setReadOnly(true);
           setMessage("Solo puedes editar tus propios gastos");
+        }
+        if (data.evidence_path) {
+          supabase.storage.from(EVIDENCE_BUCKET).createSignedUrl(data.evidence_path, SIGNED_SECONDS)
+            .then(({ data: signed }) => setSaved({ path: data.evidence_path, url: signed?.signedUrl ?? null }));
         }
         setDraft({
           merchant: data.merchant,
@@ -123,10 +133,37 @@ function Gasto({ id }: { id: string | null }) {
     setMessage(null);
     const household_id = finance.members.find((m) => m.user_id === uid)!.household_id;
     // .select() confirma que la fila se escribió: si RLS o un borrado en otro equipo la dejan fuera, no hay error.
+    if (file && !navigator.onLine) {
+      setBusy(false);
+      return setMessage("Sin conexión: la foto no se puede subir. Quítala o espera a tener red.");
+    }
+    let uploaded: string | null = null;
+    if (file) {
+      const path = file.size <= MAX_EVIDENCE_BYTES && EVIDENCE_TYPES[file.type] ? evidencePath(household_id, uid, crypto.randomUUID(), file.type) : null;
+      if (!path) {
+        setBusy(false);
+        return setMessage("La foto debe ser JPG, PNG o WebP de hasta 10 MB.");
+      }
+      const up = await supabase.storage.from(EVIDENCE_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+      if (up.error) {
+        setBusy(false);
+        return setMessage(SAVE_FAILED);
+      }
+      uploaded = path;
+    }
+    const withPhoto: { evidence_path?: string } = uploaded ? { evidence_path: uploaded } : {};
+    // El id se fija aquí para que reenviar un gasto de la cola nunca lo duplique.
+    const row = { ...result.value, ...withPhoto, id: crypto.randomUUID(), household_id, owner_id: uid };
     const { data, error } = id
-      ? await supabase.from("transactions").update(result.value).eq("id", id).select("id")
-      : await supabase.from("transactions").insert({ ...result.value, household_id, owner_id: uid }).select("id");
+      ? await supabase.from("transactions").update({ ...result.value, ...withPhoto }).eq("id", id).select("id")
+      : await supabase.from("transactions").insert(row).select("id");
     setBusy(false);
+    if (uploaded && (error || !data?.length)) await supabase.storage.from(EVIDENCE_BUCKET).remove([uploaded]);
+    if (uploaded && saved && !error && data?.length) await supabase.storage.from(EVIDENCE_BUCKET).remove([saved.path]);
+    if (!id && error && !navigator.onLine) {
+      if (!queueExpense(row)) return setMessage(SAVE_FAILED);
+      return done(); // el aviso "por enviar" del Shell queda visible hasta que vuelva la conexión
+    }
     if (error || !data?.length) return setMessage(SAVE_FAILED);
     done();
   }
@@ -137,6 +174,7 @@ function Gasto({ id }: { id: string | null }) {
     const { data, error } = await supabase.from("transactions").delete().eq("id", id).select("id");
     setBusy(false);
     if (error || !data?.length) return setMessage("No se pudo eliminar. Intenta otra vez.");
+    if (saved) await supabase.storage.from(EVIDENCE_BUCKET).remove([saved.path]);
     done();
   }
 
@@ -238,17 +276,24 @@ function Gasto({ id }: { id: string | null }) {
         <p className={label}>NOTAS (OPCIONAL)</p>
         <textarea className={fieldClass} rows={2} aria-label="Notas" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
 
-        {id ? null : (
+        <p id="ticket" className={label}>FOTO DEL TICKET</p>
+        {readOnly ? null : (
           <>
-            <p id="ticket" className={label}>FOTO DEL TICKET</p>
             {/* Sin «capture»: así iPhone ofrece cámara, fototeca o archivos. */}
-            <input type="file" accept="image/*" aria-label="Foto del ticket" className="w-full text-sm text-muted"
-              onChange={(e) => setPhoto(e.target.files?.[0] ? URL.createObjectURL(e.target.files[0]) : null)} />
-            <p className="mt-1 text-sm text-muted">Para copiar los datos a la vista. No se guarda ni se sube.</p>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {photo ? <img src={photo} alt="Ticket" className="mt-2 max-h-96 w-full rounded-2xl object-contain" /> : null}
+            <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Foto del ticket" className="w-full text-sm text-muted"
+              onChange={(e) => {
+                const picked = e.target.files?.[0] ?? null;
+                setFile(picked);
+                setPhoto(picked ? URL.createObjectURL(picked) : null);
+              }} />
+            <p className="mt-1 text-sm text-muted">Se guarda con el gasto y la ven los dos en el hogar.</p>
           </>
         )}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {photo ? <img src={photo} alt="Ticket" className="mt-2 max-h-96 w-full rounded-2xl object-contain" /> : null}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {!photo && saved?.url ? <img src={saved.url} alt="Ticket guardado" className="mt-2 max-h-96 w-full rounded-2xl object-contain" /> : null}
+        {!photo && !saved && readOnly ? <p className="text-sm text-muted">Sin foto.</p> : null}
 
         {readOnly ? null : (
           <button type="submit" className={`${primaryButton} mt-6 w-full`}>{busy ? "Guardando…" : "Guardar gasto"}</button>

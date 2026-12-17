@@ -14,6 +14,7 @@ const section = "mb-2 mt-6 text-xs font-bold tracking-[0.08em] text-muted";
 const GENERAL = [
   { href: "/prestamos", label: "Amigos y saldos" },
   { href: "/revisar", label: "Por revisar y duplicados" },
+  { href: "/metas", label: "Metas de ahorro" },
   { href: "/cuenta/tutoriales", label: "Tutoriales" },
   { href: "/cuenta/presupuestos", label: "Presupuestos por categoría" },
   { href: "/cuenta/reportes", label: "Reportes: mes contra mes" },

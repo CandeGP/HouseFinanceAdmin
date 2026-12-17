@@ -8,7 +8,8 @@ import { Bar, Card, MonthCard, PageTitle, Tag, fieldClass } from "@/components/u
 import { cardLabel } from "@/lib/cards";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import type { Tx } from "@/lib/data";
-import { currentMonth, dayLabel, mxn, shiftMonth, todayIso } from "@/lib/format";
+import { currentMonth, dayLabel, monthLabel, mxn, shiftMonth, todayIso } from "@/lib/format";
+import { monthSummary, shareSummary } from "@/lib/monthSummary";
 import { supabase } from "@/lib/supabase";
 import {
   categoryEmoji, dayTotals, filterAndSort, SORT_LABELS, spendingByCategory, type TxSort,
@@ -91,6 +92,16 @@ export default function Gastos() {
     downloadCsv(`gastos-${view.month}.csv`, toCsv([["Fecha", "Comercio", "Monto", "Tarjeta", "Categoría", "Tipo", "Mensualidad", "Estado", "De", "Notas"], ...rows]));
   }
 
+  async function share() {
+    setNotice(null);
+    try {
+      const done = await shareSummary(monthSummary({ title: monthLabel(view.month), items, categories: finance.categories, money: mxn }));
+      if (done === "downloaded") setNotice("Imagen descargada");
+    } catch {
+      setNotice("No se pudo crear la imagen.");
+    }
+  }
+
   function row(t: Item) {
     const mine = t.owner_id === uid;
     const card = finance.cards.find((c) => c.id === t.card_id);
@@ -147,6 +158,7 @@ export default function Gastos() {
         <button className={pill(view.byCategory)} onClick={() => change({ byCategory: true })}>Por categoría</button>
       </div>
       <input className={`${fieldClass} mt-3`} placeholder="Buscar comercio" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <Link href="/buscar" className="mt-2 inline-block py-1 text-sm font-semibold text-accent">Buscar en todos los meses ›</Link>
 
       <div className="mt-3 flex flex-col gap-2">
         {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
@@ -186,6 +198,7 @@ export default function Gastos() {
           {suggesting ? "Categorizando…" : "Categorizar los que faltan"}
         </button>
         <button onClick={exportCsv} disabled={items.length === 0} className={`${pill(false)} disabled:opacity-50`}>Exportar CSV</button>
+        <button onClick={share} disabled={items.length === 0} className={`${pill(false)} disabled:opacity-50`}>Compartir resumen</button>
         {notice ? <span className="text-sm text-muted">{notice}</span> : null}
       </div>
     </div>
