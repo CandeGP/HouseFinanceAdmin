@@ -6,6 +6,7 @@ import { GastosTabs } from "@/components/Dock";
 import { useFinance } from "@/components/Shell";
 import { Bar, Card, MonthCard, PageTitle, Tag, fieldClass } from "@/components/ui";
 import { cardLabel } from "@/lib/cards";
+import { downloadCsv, toCsv } from "@/lib/csv";
 import type { Tx } from "@/lib/data";
 import { currentMonth, dayLabel, mxn, shiftMonth, todayIso } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
@@ -80,6 +81,15 @@ export default function Gastos() {
   const totals = dayTotals(items);
   const categoryOf = (id: string | null) => finance.categories.find((c) => c.id === id);
   const ownerName = (id: string) => finance.members.find((m) => m.user_id === id)?.display_name;
+
+  function exportCsv() {
+    const rows = items.map((t) => [
+      t.occurred_at, t.merchant, t.amount, cards.find((c) => c.id === t.card_id)?.name ?? "", categoryOf(t.category_id)?.name ?? "",
+      t.payment_mode === "msi" ? "a meses" : "contado", t.payment_mode === "msi" ? `${t.installment_number ?? 1} de ${t.installments}` : "",
+      t.status === "confirmed" ? "confirmado" : "por revisar", ownerName(t.owner_id) ?? "", t.notes ?? "",
+    ]);
+    downloadCsv(`gastos-${view.month}.csv`, toCsv([["Fecha", "Comercio", "Monto", "Tarjeta", "Categoría", "Tipo", "Mensualidad", "Estado", "De", "Notas"], ...rows]));
+  }
 
   function row(t: Item) {
     const mine = t.owner_id === uid;
@@ -175,6 +185,7 @@ export default function Gastos() {
         <button onClick={suggestCategories} disabled={suggesting} className={`${pill(false)} disabled:opacity-50`}>
           {suggesting ? "Categorizando…" : "Categorizar los que faltan"}
         </button>
+        <button onClick={exportCsv} disabled={items.length === 0} className={`${pill(false)} disabled:opacity-50`}>Exportar CSV</button>
         {notice ? <span className="text-sm text-muted">{notice}</span> : null}
       </div>
     </div>
