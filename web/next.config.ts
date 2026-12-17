@@ -9,6 +9,8 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
+  // Para el diagnóstico de Cuenta: qué despliegue está corriendo.
+  env: { NEXT_PUBLIC_BUILD: (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 7) },
   headers: async () => [{ source: "/:path*", headers: securityHeaders }],
 };
 

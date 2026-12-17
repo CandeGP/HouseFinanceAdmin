@@ -2,6 +2,8 @@
 // un minuto fuera se pide desbloquear. shortcut: es una puerta de la pantalla en este dispositivo, no
 // verifica la firma en un servidor; protege contra quien toma el teléfono, no contra quien lo manipula.
 
+import { isInstalled } from "./install.ts";
+
 const KEY = "app_lock";
 
 /** Mismo plazo que Android (LOCK_GRACE_MS). */
@@ -21,6 +23,9 @@ export const lockEnabled = (): boolean => {
     return false;
   }
 };
+
+/** El bloqueo es de la app instalada: en una pestaña del navegador (que en Android comparte almacenamiento) no estorba. */
+export const lockActive = (): boolean => lockEnabled() && isInstalled();
 
 export const clearLock = () => {
   try {

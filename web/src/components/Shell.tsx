@@ -1,6 +1,7 @@
 "use client";
 
 import { LockGate } from "@/components/LockGate";
+import { listenInstall } from "@/lib/install";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
@@ -36,6 +37,8 @@ export function useFinance(): FinanceContext {
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+
+  useEffect(listenInstall, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));

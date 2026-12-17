@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useFinance } from "@/components/Shell";
+import { InstallCard } from "@/components/InstallCard";
 import { Card, PageTitle } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { ThemePicker } from "@/components/ThemePicker";
@@ -20,7 +21,7 @@ const GENERAL = [
 
 export default function Cuenta() {
   const { finance, uid } = useFinance();
-  const [showInstall, setShowInstall] = useState(false);
+  const [installed, setInstalled] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [lockOn, setLockOn] = useState(false);
@@ -28,10 +29,8 @@ export default function Cuenta() {
   const [lockNote, setLockNote] = useState<string | null>(null);
 
   useEffect(() => {
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone;
     setLockOn(lockEnabled());
     lockSupported().then(setLockAvailable);
-    setShowInstall(!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent));
   }, []);
 
   const me = finance.members.find((m) => m.user_id === uid);
@@ -112,9 +111,15 @@ export default function Cuenta() {
       <h2 className={section}>APARIENCIA</h2>
       <ThemePicker />
 
-      {lockAvailable ? (
+      <h2 className={section}>APP</h2>
+      <InstallCard onStateKnown={setInstalled} />
+
+      {installed ? (
         <>
           <h2 className={section}>SEGURIDAD</h2>
+          {!lockAvailable ? (
+            <Card><p className="text-sm text-muted">Para el bloqueo activa Face ID, huella o un código de pantalla en este dispositivo.</p></Card>
+          ) : (
           <Card>
             <div className="flex items-center justify-between gap-3">
               <span>
@@ -128,6 +133,7 @@ export default function Cuenta() {
             </div>
             {lockNote ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{lockNote}</p> : null}
           </Card>
+          )}
         </>
       ) : null}
 
@@ -141,15 +147,6 @@ export default function Cuenta() {
           </Link>
         ))}
       </Card>
-
-      {showInstall ? (
-        <Card className="mt-6">
-          <p className="font-semibold">Instala la app en tu iPhone</p>
-          <p className="mt-1 text-muted">
-            Ábrela en Safari, toca <strong>Compartir</strong> y después <strong>Agregar a inicio</strong>.
-          </p>
-        </Card>
-      ) : null}
 
       <button onClick={() => supabase.auth.signOut()}
         className="mt-8 w-full rounded-full border border-line bg-card py-3.5 font-bold text-red-600 dark:text-red-400">

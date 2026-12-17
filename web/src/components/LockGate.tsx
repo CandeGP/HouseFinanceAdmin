@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Centered } from "@/components/Auth";
 import { Card, primaryButton } from "@/components/ui";
-import { clearLock, lockEnabled, shouldLock, unlock } from "@/lib/lock";
+import { clearLock, lockActive, shouldLock, unlock } from "@/lib/lock";
 import { supabase } from "@/lib/supabase";
 
 /** Cubre la app con una pantalla de desbloqueo; lo de abajo se queda montado para no perder lo que se estaba escribiendo. */
 export function LockGate({ children }: { children: ReactNode }) {
-  const [locked, setLocked] = useState(lockEnabled);
+  const [locked, setLocked] = useState(lockActive);
   const [failed, setFailed] = useState(false);
   const leftAt = useRef<number | null>(null);
 
@@ -22,7 +22,7 @@ export function LockGate({ children }: { children: ReactNode }) {
     const onChange = () => {
       if (document.hidden) {
         leftAt.current = Date.now();
-      } else if (shouldLock(lockEnabled(), leftAt.current, Date.now())) {
+      } else if (shouldLock(lockActive(), leftAt.current, Date.now())) {
         setLocked(true);
       }
     };
