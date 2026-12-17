@@ -6,6 +6,7 @@ import { useFinance } from "@/components/Shell";
 import { Card, PageTitle } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { ThemePicker } from "@/components/ThemePicker";
+import { clearLock, enableLock, lockEnabled, lockSupported } from "@/lib/lock";
 
 const section = "mb-2 mt-6 text-xs font-bold tracking-[0.08em] text-muted";
 
@@ -22,9 +23,14 @@ export default function Cuenta() {
   const [showInstall, setShowInstall] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [lockOn, setLockOn] = useState(false);
+  const [lockAvailable, setLockAvailable] = useState(false);
+  const [lockNote, setLockNote] = useState<string | null>(null);
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone;
+    setLockOn(lockEnabled());
+    lockSupported().then(setLockAvailable);
     setShowInstall(!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent));
   }, []);
 
@@ -36,6 +42,16 @@ export default function Cuenta() {
     const { data, error } = await supabase.rpc("create_invite", { p_household: me!.household_id });
     if (error) return setNotice("No se pudo crear el código. Intenta de nuevo.");
     setCode(data as string);
+  }
+
+  async function toggleLock() {
+    setLockNote(null);
+    if (lockOn) {
+      clearLock();
+      return setLockOn(false);
+    }
+    if (await enableLock()) setLockOn(true);
+    else setLockNote("No se pudo activar. Revisa que tengas Face ID, huella o código en este dispositivo.");
   }
 
   async function copy() {
@@ -95,6 +111,25 @@ export default function Cuenta() {
 
       <h2 className={section}>APARIENCIA</h2>
       <ThemePicker />
+
+      {lockAvailable ? (
+        <>
+          <h2 className={section}>SEGURIDAD</h2>
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <span>
+                <span className="block font-semibold">Bloqueo con Face ID o huella</span>
+                <span className="block text-sm text-muted">Se pide al abrir y al volver tras un minuto fuera. Solo en este dispositivo.</span>
+              </span>
+              <button role="switch" aria-checked={lockOn} aria-label="Bloqueo con Face ID o huella" onClick={toggleLock}
+                className={`relative h-8 w-14 shrink-0 rounded-full border border-line ${lockOn ? "bg-accent" : "bg-mist"}`}>
+                <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${lockOn ? "left-7" : "left-0.5"}`} />
+              </button>
+            </div>
+            {lockNote ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{lockNote}</p> : null}
+          </Card>
+        </>
+      ) : null}
 
       <h2 className={section}>GENERAL</h2>
       <Card className="!p-0">

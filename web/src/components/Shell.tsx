@@ -1,5 +1,6 @@
 "use client";
 
+import { LockGate } from "@/components/LockGate";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
@@ -46,7 +47,11 @@ export function Shell({ children }: { children: ReactNode }) {
   if (!configured) return <Setup />;
   if (session === undefined) return null;
   if (!session) return <Auth />;
-  return <Workspace key={session.user.id} user={session.user}>{children}</Workspace>;
+  return (
+    <LockGate key={session.user.id}>
+      <Workspace user={session.user}>{children}</Workspace>
+    </LockGate>
+  );
 }
 
 function Setup() {
