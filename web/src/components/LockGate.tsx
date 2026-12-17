@@ -12,10 +12,10 @@ export function LockGate({ children }: { children: ReactNode }) {
   const [failed, setFailed] = useState(false);
   const leftAt = useRef<number | null>(null);
 
-  const open = useCallback(async () => {
+  const open = useCallback(async (silent = false) => {
     setFailed(false);
     if (await unlock()) setLocked(false);
-    else setFailed(true);
+    else setFailed(!silent);
   }, []);
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export function LockGate({ children }: { children: ReactNode }) {
 
   // En iPhone pedir Face ID sin un toque puede rechazarse: se intenta una vez y queda el botón.
   useEffect(() => {
-    if (locked) open();
+    if (locked) open(true);
   }, [locked, open]);
 
   return (
@@ -44,7 +44,7 @@ export function LockGate({ children }: { children: ReactNode }) {
             <h1 className="text-2xl font-semibold tracking-[-0.03em]">Finanzas en pareja</h1>
             <p className="mt-2 text-muted">Desbloquea con Face ID o tu huella para ver tus datos.</p>
             {failed ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">No se pudo verificar. Intenta de nuevo.</p> : null}
-            <button className={`${primaryButton} mt-5 w-full`} onClick={open}>Desbloquear</button>
+            <button className={`${primaryButton} mt-5 w-full`} onClick={() => open()}>Desbloquear</button>
             {/* Salida si la passkey se borró del dispositivo: sin esto la persona quedaría fuera. */}
             <button className="mt-3 py-2 font-semibold text-muted" onClick={() => { clearLock(); supabase.auth.signOut(); }}>
               Cerrar sesión
