@@ -77,8 +77,17 @@ corte y cuánto hay que pagar. App Android + dashboard web + backend en Supabase
 - **Presupuestos por categoría** individuales (cada quien el suyo; el gasto del hogar es visible para los dos),
   **gastos recurrentes** detectados y **reportes** de mes contra mes por categoría y por tarjeta.
 - **Bloqueo con huella o PIN** del teléfono (opcional).
-- **Dashboard web** con edición de monto y categoría, mismo login que la app. Se instala como PWA en el
-  teléfono (manifest e ícono incluidos) y es responsivo.
+- **Metas de ahorro** (app y web): nombre, monto y fecha; te dice cuánto apartar por quincena y permite abonar.
+  En la web, lo apartado se descuenta de "Puedes gastar hoy".
+- **Búsqueda global** (app y web): por comercio, nota o monto exacto, en todos los meses.
+- **Dashboard web / PWA** con las mismas pantallas que la app (Resumen, Tarjetas, Gastos con Movimientos /
+  Efectivo / A meses, Préstamos y Amigos, Dividir, Importar estado de cuenta, Cuenta, tutoriales de primer
+  uso) y el mismo login (correo o Google). Se instala en iPhone y Android, es responsivo y distingue si se abre
+  en el navegador o ya instalada: el bloqueo con huella/Face ID solo se ofrece en la PWA instalada.
+- **Solo en la web por ahora**: "Puedes gastar hoy" (ingreso del mes menos lo gastado y lo comprometido,
+  entre los días que faltan), cargos recurrentes con aviso, exportar los gastos del mes a CSV, resumen del mes
+  como imagen para compartir, foto del ticket en cada gasto y modo sin conexión (ves lo último que cargó y los
+  gastos nuevos esperan en cola hasta que vuelve la red).
 - **Login con límite de intentos** (web y Android): ver "Seguridad" más abajo.
 - **Actualizaciones dentro de la app**: al abrirla avisa si hay versión nueva (`latest.json` en el bucket
   público), la descarga, verifica su SHA-256 y abre el instalador de Android. También en Cuenta →
@@ -90,8 +99,19 @@ corte y cuánto hay que pagar. App Android + dashboard web + backend en Supabase
 android/   Kotlin + Jetpack Compose + supabase-kt (3 temas, fuente Plus Jakarta Sans)
 web/       Next.js (App Router) + Tailwind v4 + supabase-js
 supabase/  Postgres + RLS + funciones SQL + Edge Function `login` + pruebas pgTAP (migraciones versionadas)
+scripts/   publish-android.ps1 (sube el APK y latest.json al bucket `releases`)
 docs/      Capturas del README
 ```
+
+### Web / PWA (`web/src`)
+
+- `app/` una carpeta por pantalla (`/`, `/gastos`, `/efectivo`, `/meses`, `/tarjetas`, `/prestamos`, `/metas`,
+  `/buscar`, `/cuenta`...). `components/` (Dock, Shell, WalletStack, AlertsCard, InstallCard...) y `lib/`
+  (lógica pura con pruebas: ciclos, alertas, metas, resumen, cola sin conexión, bloqueo).
+- `public/sw.js`: service worker (solo en producción) que guarda la última versión de las pantallas
+  principales; `lib/offline.ts` guarda una copia de tus datos y la cola de gastos pendientes en el
+  navegador (localStorage, sin cifrar; se borra al cerrar sesión).
+- Despliegue: cada push a `main` publica la web en Vercel. Subir código de Android a `main` NO publica el APK.
 
 - **Seguridad**: RLS por hogar en todas las tablas; el bucket de evidencias es privado.
 - **Límite de intentos de login** con *token bucket* (cubeta de fichas que se rellena de forma continua, no
@@ -102,6 +122,8 @@ docs/      Capturas del README
   consultar, rechaza (falla cerrado). Responde 429 con `Retry-After`.
   *Límite conocido*: quien llame directo a `/auth/v1/token` de Supabase se salta esta función; conviene
   activar además las protecciones de Auth del panel de Supabase (CAPTCHA y límites propios).
+- **Evidencias**: el bucket privado `evidence` guarda comprobantes de pagos y fotos de tickets, siempre bajo
+  `<hogar>/<usuario>/`; la base rechaza rutas de otro dueño (`tx_evidence_prefix`, 10 MB máximo por archivo).
 - **Privacidad**: los PDFs se leen y se reconocen **en el dispositivo**; solo se sube el archivo como
   evidencia si confirmas la importación. Las notificaciones no reconocidas se guardan solo en el teléfono.
 - **Lógica en el servidor** (una sola fuente de verdad para app y web): ciclos de tarjeta, deduplicación de
@@ -174,13 +196,21 @@ Authentication si no quieres confirmar correos.
 
 - **Android**: más de 440 pruebas unitarias (parsers de cobros y estados, OCR, alertas, ciclos, conciliación,
   quincenas, préstamos, amigos, dividir cobro, respuestas del login, reportes).
-- **Web**: `cd web && npm test` (20 pruebas: ciclos, quincenas, respuestas del login).
+- **Web**: `cd web && npm run typecheck && npm test && npm run build` (63 pruebas: ciclos, quincenas, login,
+  alertas, metas, resumen, cola sin conexión, instalación).
 - **Base de datos**: pgTAP por archivo en `supabase/tests/database/` (incluye el rate limit del login:
   12 intentos pasan, el 13 se rechaza, recarga parcial y claves por IP independientes).
   Los archivos usan correos de prueba fijos: si tu base local ya tiene ese usuario, corre uno por uno.
 
 ## Estado
 
-Hecho: todo lo anterior, incluido el APK de release firmado y publicado, y la web desplegada.
-Pendiente: respaldos automáticos de la base, exportar a CSV, probar en iPhone (la web ya se instala como
-PWA) y sugerir abonos de préstamos desde transferencias recibidas.
+Publicado: app Android 1.22.0 (incluye metas de ahorro, búsqueda global y el aviso que sugiere abonar un
+préstamo cuando recibes una transferencia de quien te debe; los patrones de esa detección son genéricos y
+faltan notificaciones reales de bancos para afinarlos) y la web/PWA con las funciones de arriba.
+
+Pendiente:
+- Llevar a Android lo que hoy es solo web: "Puedes gastar hoy", exportar CSV, foto del ticket, resumen
+  compartible y modo sin conexión.
+- Probar la PWA en un iPhone real (instalación, Face ID, compartir) y después añadir notificaciones Web Push.
+- Respaldos automáticos de la base (pausado).
+- Las pruebas pgTAP de metas y de `evidence_path` no existen todavía; las migraciones ya están en producción.
