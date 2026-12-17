@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { AlertsCard } from "@/components/AlertsCard";
 import { RecurringCard, type Rule } from "@/components/RecurringCard";
 import { useFinance } from "@/components/Shell";
 import { Bar, Card, CardChip, PageTitle, Tag, fieldClass } from "@/components/ui";
@@ -242,6 +243,8 @@ export default function Resumen() {
           ))}
         </Card>
       ) : null}
+
+      <AlertsCard finance={finance} uid={uid} today={today} />
 
       <section className="mt-4"><AllowanceCard income={income} spent={mySpent} committed={myCommitted} today={today} /></section>
 
