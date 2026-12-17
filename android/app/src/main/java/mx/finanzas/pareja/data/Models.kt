@@ -401,3 +401,24 @@ data class NewCardPayment(
     val notes: String? = null,
     val destination: PaymentDestination = PaymentDestination.CYCLE,
 )
+
+/** Meta de ahorro ("Vacaciones $15,000 para junio"); [savedAmount] es lo ya apartado. */
+@Serializable
+data class SavingsGoal(
+    val id: String,
+    @SerialName("household_id") val householdId: String,
+    @SerialName("owner_id") val ownerId: String,
+    val name: String,
+    @SerialName("target_amount") val targetAmount: Double,
+    @SerialName("saved_amount") val savedAmount: Double = 0.0,
+    @SerialName("due_on") val dueOn: LocalDate,
+)
+
+@Serializable
+data class NewSavingsGoal(
+    @SerialName("household_id") val householdId: String,
+    @SerialName("owner_id") val ownerId: String,
+    val name: String,
+    @SerialName("target_amount") val targetAmount: Double,
+    @SerialName("due_on") val dueOn: LocalDate,
+)

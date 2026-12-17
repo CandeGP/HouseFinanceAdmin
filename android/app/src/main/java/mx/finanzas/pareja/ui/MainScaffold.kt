@@ -78,6 +78,10 @@ import mx.finanzas.pareja.ui.duplicates.DuplicatesViewModel
 import mx.finanzas.pareja.ui.installments.InstallmentsScreen
 import mx.finanzas.pareja.ui.installments.InstallmentsViewModel
 import mx.finanzas.pareja.ui.friends.FriendsScreen
+import mx.finanzas.pareja.ui.goals.GoalsScreen
+import mx.finanzas.pareja.ui.goals.GoalsViewModel
+import mx.finanzas.pareja.ui.search.SearchScreen
+import mx.finanzas.pareja.ui.search.SearchViewModel
 import mx.finanzas.pareja.ui.split.SplitScreen
 import mx.finanzas.pareja.ui.tutorials.TutorialsScreen
 import mx.finanzas.pareja.ui.reports.ReportsScreen
@@ -223,6 +227,12 @@ fun MainScaffold(
                             onSelect = { tab = it },
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp),
                         )
+                        if (tab == 0) {
+                            androidx.compose.material3.TextButton(
+                                onClick = { nav.navigate("search") },
+                                modifier = Modifier.padding(start = 12.dp),
+                            ) { Text("Buscar en todos los meses ›") }
+                        }
                         when (tab) {
                             0 -> {
                                 val vm: TransactionsViewModel = viewModel(
@@ -345,6 +355,7 @@ fun MainScaffold(
                         onOpenReports = { nav.navigate(ROUTE_REPORTS) },
                         onOpenTutorials = { nav.navigate(ROUTE_TUTORIALS) },
                         onOpenFriends = { nav.navigate("friends") },
+                        onOpenGoals = { nav.navigate("goals") },
                     )
                 }
                 composable(ROUTE_TUTORIALS) { TutorialsScreen(onBack = { nav.popBackStack() }) }
@@ -359,6 +370,20 @@ fun MainScaffold(
                         today = today(),
                         onBack = { nav.popBackStack() },
                         onNewLoan = { person -> nav.navigate("loans?new=true&person=" + android.net.Uri.encode(person.orEmpty())) },
+                    )
+                }
+                composable("goals") {
+                    val vm: GoalsViewModel = viewModel(
+                        factory = viewModelFactory { GoalsViewModel(repo, userId, householdId, today()) },
+                    )
+                    GoalsScreen(vm = vm, userId = userId, today = today(), onBack = { nav.popBackStack() })
+                }
+                composable("search") {
+                    val vm: SearchViewModel = viewModel(factory = viewModelFactory { SearchViewModel(repo) })
+                    SearchScreen(
+                        vm = vm, userId = userId, memberNames = names,
+                        onEdit = { id -> nav.navigate("tx_form?id=$id") },
+                        onBack = { nav.popBackStack() },
                     )
                 }
                 composable("split") {

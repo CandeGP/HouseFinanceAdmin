@@ -399,6 +399,7 @@ fun AccountScreen(
     onOpenReports: () -> Unit,
     onOpenTutorials: () -> Unit,
     onOpenFriends: () -> Unit,
+    onOpenGoals: () -> Unit,
 ) {
     val inviteCode by vm.inviteCode.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -428,6 +429,8 @@ fun AccountScreen(
         GlassCard(Modifier.fillMaxWidth()) {
             Column {
                 GroupRow("Amigos y saldos", onOpenFriends)
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = AppTheme.tokens.glassBorder)
+                GroupRow("Metas de ahorro", onOpenGoals)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = AppTheme.tokens.glassBorder)
                 GroupRow("Tutoriales", onOpenTutorials)
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = AppTheme.tokens.glassBorder)

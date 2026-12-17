@@ -413,6 +413,33 @@ class FakeFinanceRepository : FinanceRepository {
         loanRepaymentList.removeAll { it.id == id }
     }
 
+    var goalList: MutableList<mx.finanzas.pareja.data.SavingsGoal> = mutableListOf()
+    var searchResults: List<mx.finanzas.pareja.data.Transaction> = emptyList()
+    val searches = mutableListOf<String>()
+
+    override suspend fun searchTransactions(text: String): List<mx.finanzas.pareja.data.Transaction> {
+        failIfNeeded()
+        searches += text
+        return searchResults
+    }
+
+    override suspend fun savingsGoals() = goalList.toList()
+
+    override suspend fun addSavingsGoal(goal: mx.finanzas.pareja.data.NewSavingsGoal) {
+        failIfNeeded()
+        goalList += mx.finanzas.pareja.data.SavingsGoal("g${goalList.size + 1}", goal.householdId, goal.ownerId, goal.name, goal.targetAmount, 0.0, goal.dueOn)
+    }
+
+    override suspend fun setGoalSaved(id: String, saved: Double) {
+        failIfNeeded()
+        goalList = goalList.map { if (it.id == id) it.copy(savedAmount = saved) else it }.toMutableList()
+    }
+
+    override suspend fun deleteSavingsGoal(id: String) {
+        failIfNeeded()
+        goalList.removeAll { it.id == id }
+    }
+
     override suspend fun uploadEvidence(path: String, bytes: ByteArray, mimeType: String) {
         uploadedEvidence += Triple(path, bytes.size, mimeType)
     }

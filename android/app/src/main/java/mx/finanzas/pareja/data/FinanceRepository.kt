@@ -127,6 +127,9 @@ interface FinanceRepository {
     // Gastos
     suspend fun transactions(from: LocalDate, to: LocalDate): List<Transaction>
     suspend fun transaction(id: String): Transaction?
+
+    /** Busca [text] en comercio o notas (y el monto exacto si es un número) en todos los meses; más recientes primero. */
+    suspend fun searchTransactions(text: String): List<Transaction>
     suspend fun addTransaction(tx: NewTransaction)
     suspend fun updateTransaction(id: String, patch: TransactionPatch)
     suspend fun deleteTransaction(id: String)
@@ -174,6 +177,12 @@ interface FinanceRepository {
     suspend fun addLoanRepayment(repayment: NewLoanRepayment)
     suspend fun updateLoanRepayment(id: String, patch: LoanRepaymentPatch)
     suspend fun deleteLoanRepayment(id: String)
+
+    // Metas de ahorro
+    suspend fun savingsGoals(): List<SavingsGoal>
+    suspend fun addSavingsGoal(goal: NewSavingsGoal)
+    suspend fun setGoalSaved(id: String, saved: Double)
+    suspend fun deleteSavingsGoal(id: String)
 
     // Evidencias (bucket privado `evidence`)
     suspend fun uploadEvidence(path: String, bytes: ByteArray, mimeType: String)

@@ -19,6 +19,7 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import mx.finanzas.pareja.domain.parseAmount
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
@@ -44,6 +45,8 @@ fun createSupabase(url: String, key: String): SupabaseClient =
 
 private const val PAYEES_LOOKBACK = 500L // últimos pagos que se revisan para sugerir "Pagado a"
 private val loginHttp by lazy { HttpClient(OkHttp) }
+private const val SEARCH_LIMIT = 100L
+private const val SEARCH_MIN_CHARS = 2
 private const val LOANS_LIMIT = 500L // préstamos y abonos que se cargan a la vez
 
 @Serializable
@@ -305,6 +308,24 @@ class SupabaseFinanceRepository(private val client: SupabaseClient, private val 
             order("occurred_at", Order.DESCENDING)
         }.decodeList<Transaction>()
 
+    override suspend fun searchTransactions(text: String): List<Transaction> {
+        // Coma, paréntesis y comodines son sintaxis del filtro: se quitan para que el texto sea solo texto.
+        val term = text.replace(Regex("""[,()%*\\]"""), " ").trim()
+        if (term.length < SEARCH_MIN_CHARS) return emptyList()
+        val amount = parseAmount(term)
+        return client.postgrest.from("transactions").select {
+            filter {
+                or {
+                    ilike("merchant", "%$term%")
+                    ilike("notes", "%$term%")
+                    if (amount != null) eq("amount", amount)
+                }
+            }
+            order("occurred_at", Order.DESCENDING)
+            limit(SEARCH_LIMIT)
+        }.decodeList<Transaction>()
+    }
+
     override suspend fun transaction(id: String): Transaction? =
         client.postgrest.from("transactions").select {
             filter { eq("id", id) }
@@ -470,6 +491,28 @@ class SupabaseFinanceRepository(private val client: SupabaseClient, private val 
 
     override suspend fun deleteLoanRepayment(id: String) {
         client.postgrest.from("loan_repayments").delete {
+            filter { eq("id", id) }
+        }
+    }
+
+    // ---- Metas de ahorro
+    override suspend fun savingsGoals(): List<SavingsGoal> =
+        client.postgrest.from("savings_goals").select {
+            order("due_on", Order.ASCENDING)
+        }.decodeList<SavingsGoal>()
+
+    override suspend fun addSavingsGoal(goal: NewSavingsGoal) {
+        client.postgrest.from("savings_goals").insert(goal)
+    }
+
+    override suspend fun setGoalSaved(id: String, saved: Double) {
+        client.postgrest.from("savings_goals").update(buildJsonObject { put("saved_amount", saved) }) {
+            filter { eq("id", id) }
+        }
+    }
+
+    override suspend fun deleteSavingsGoal(id: String) {
+        client.postgrest.from("savings_goals").delete {
             filter { eq("id", id) }
         }
     }
