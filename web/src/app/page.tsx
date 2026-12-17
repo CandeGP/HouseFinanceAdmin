@@ -24,11 +24,11 @@ function QuincenaCard({ title, range, quincena, highlight, onOpen }: {
   title: string; range: string; quincena: Quincena; highlight?: boolean; onOpen: () => void;
 }) {
   return (
-    <button onClick={onOpen} className={`rounded-xl p-5 text-left shadow-card ${highlight ? "bg-voltage text-on-voltage" : "bg-card"}`}>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.04em]">{title}</p>
-      <p className="mt-3 text-3xl font-bold tracking-[-0.05em] md:text-4xl">{mxn(quincena.total)}</p>
-      <p className="mt-2 text-sm">{range}</p>
-      <p className="text-sm opacity-80">
+    <button onClick={onOpen} className={`rounded-[22px] p-4 text-left shadow-card ${highlight ? "bg-voltage text-on-voltage" : "border border-line text-white [background:linear-gradient(135deg,#4a4aa8,#2a4590)]"}`}>
+      <p className="text-[12.5px] font-semibold opacity-85">{title}</p>
+      <p className="mb-1.5 mt-2 text-[25px] font-extrabold tracking-[-0.04em]">{mxn(quincena.total).split(".")[0]}<span className="text-[15px]">.{mxn(quincena.total).split(".")[1]}</span></p>
+      <p className="text-xs opacity-80">{range}</p>
+      <p className="text-xs opacity-80">
         {quincena.cards === 0 ? "Nada pendiente" : quincena.cards === 1 ? "1 tarjeta" : `${quincena.cards} tarjetas`}
       </p>
       {quincena.overdue > 0 ? <p className="mt-1 text-sm font-semibold">Incluye {mxn(quincena.overdue)} vencido</p> : null}
@@ -51,14 +51,13 @@ function SpendCard({ month, slices, total }: { month: string; slices: { label: s
       <p className="text-sm text-muted">Gastado en {month}</p>
       <p className="text-3xl font-bold tracking-[-0.04em]">{mxn(total)}</p>
       <div className="mt-4 flex items-center gap-5">
-        <div aria-hidden className="size-28 shrink-0 rounded-full"
+        <div aria-hidden className="size-32 shrink-0 rounded-full"
           style={{ background: `conic-gradient(${stops.join(",")})`, mask: "radial-gradient(circle, transparent 55%, #000 56%)" }} />
         <ul className="min-w-0 flex-1 text-sm">
           {shown.map((s, i) => (
             <li key={s.label} className="flex items-center gap-2 py-0.5">
               <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: SLICE_COLORS[i] }} />
               <span className="min-w-0 flex-1 truncate">{s.label}</span>
-              <span className="font-semibold">{Math.round((s.total / total) * 100)}%</span>
             </li>
           ))}
         </ul>

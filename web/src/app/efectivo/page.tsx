@@ -66,6 +66,11 @@ export default function Efectivo() {
       <MonthCard month={month} total={items.reduce((sum, p) => sum + p.amount, 0)}
         hint={`${items.length} pagos${missing ? ` · ${missing} sin comprobante` : ""}`}
         onShift={(delta) => setMonth(shiftMonth(month, delta))} />
+      <Link href="/prestamos" className="mt-3 flex min-h-14 items-center justify-between gap-3 rounded-3xl border border-line bg-card px-4 font-bold">
+        <span aria-hidden>🤝</span>
+        <span className="flex-1">Préstamos entre personas</span>
+        <span aria-hidden className="text-muted">›</span>
+      </Link>
       <Link href="/pago" className={`${primaryButton} mt-3 block text-center`}>Registrar pago</Link>
 
       <div className="mt-3 flex flex-col gap-2">

@@ -2,7 +2,7 @@
 
 import { GastosTabs } from "@/components/Dock";
 import { useFinance } from "@/components/Shell";
-import { Card, CardChip, PageTitle, Stat, Tag } from "@/components/ui";
+import { Bar, Card, CardChip, PageTitle, Tag } from "@/components/ui";
 import { dayLabel, monthLabel, mxn } from "@/lib/format";
 import { pendingInstallments, projectInstallments } from "@/lib/plan";
 
@@ -13,31 +13,23 @@ export default function Meses() {
   const rows = finance.msi.filter((m) => scope === "both" || myCards.has(m.card_id));
   const months = projectInstallments(rows);
   const pending = pendingInstallments(months);
+  const peak = Math.max(...months.map((m) => m.total), 1);
   const cardOf = (id: string) => finance.cards.find((c) => c.id === id);
 
   return (
     <>
-      <PageTitle
-        title="Compras a meses"
-        subtitle="Lo que pagarás de mensualidades en los próximos meses, de estados de cuenta y de capturas a mano."
-      />
+      <PageTitle title="Gastos" />
       <GastosTabs />
 
-      <section className="grid gap-6 md:grid-cols-3">
-        <Stat label="Te falta pagar" value={mxn(pending.amount)} hint={`${pending.installments} mensualidades`} />
-        <Stat
-          label="Termina"
-          value={pending.lastMonth ? monthLabel(pending.lastMonth) : "—"}
-          hint="última mensualidad pendiente"
-        />
-        <Stat
-          label="Próximo mes"
-          value={months[0] ? mxn(months[0].total) : "—"}
-          hint={months[0] ? monthLabel(months[0].key) : "sin mensualidades"}
-        />
+      <section className="rounded-[28px] p-5 text-on-voltage bg-voltage [background:linear-gradient(135deg,#ffe36e,#ffb547)]">
+        <p className="text-base font-semibold">Te falta pagar de compras a meses</p>
+        <p className="my-1 text-[34px] font-extrabold tracking-[-0.04em]">{mxn(pending.amount)}</p>
+        <p className="text-base">
+          {pending.installments} mensualidades{pending.lastMonth ? ` hasta ${monthLabel(pending.lastMonth)}` : ""}
+        </p>
       </section>
 
-      <section className="mt-12 flex flex-col gap-4">
+      <section className="mt-3 flex flex-col gap-3">
         {months.map((month, index) => (
           <Card key={month.key} className="p-0">
             <details open={index === 0}>
@@ -51,6 +43,7 @@ export default function Meses() {
                 </div>
                 <p className="text-xl font-bold tracking-[-0.03em]">{mxn(month.total)}</p>
               </summary>
+              <div className="px-6 pb-4"><Bar pct={(month.total / peak) * 100} /></div>
               <div className="divide-y divide-line border-t border-line">
                 {month.items.map((item) => {
                   const card = cardOf(item.card_id);

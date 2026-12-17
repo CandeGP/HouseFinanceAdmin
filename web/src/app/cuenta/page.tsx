@@ -12,7 +12,7 @@ import { clearLock, enableLock, lockEnabled, lockSupported } from "@/lib/lock";
 const section = "mb-2 mt-6 text-xs font-bold tracking-[0.08em] text-muted";
 
 const GENERAL = [
-  { href: "/prestamos", label: "Préstamos y amigos" },
+  { href: "/prestamos", label: "Amigos y saldos" },
   { href: "/revisar", label: "Por revisar y duplicados" },
   { href: "/cuenta/tutoriales", label: "Tutoriales" },
   { href: "/cuenta/presupuestos", label: "Presupuestos por categoría" },

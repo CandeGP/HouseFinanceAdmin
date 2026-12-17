@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
-import { Card, fieldClass, PageTitle, primaryButton, Stat } from "@/components/ui";
+import { Card, fieldClass, PageTitle, primaryButton } from "@/components/ui";
 import { dayLabel, mxn, todayIso } from "@/lib/format";
 import {
   ageLabel, filterFriends, friends, loanTotals, loanViews, reminderText, settlementPlan, validateLoan, validateRepayment,
@@ -111,12 +111,18 @@ function Prestamos() {
 
   return (
     <div className="mx-auto max-w-md">
-      <PageTitle title="Préstamos y amigos" back={{ href: "/cuenta", label: "Cuenta" }} />
+      <PageTitle title="Amigos y saldos" back={{ href: "/cuenta", label: "Cuenta" }} />
       {error ? <p className={`mb-3 text-sm ${danger}`}>{error}</p> : null}
-      <Card className="grid grid-cols-2 gap-3 !p-4">
-        <Stat label="Te deben" value={mxn(totals.owedToYou)} />
-        <Stat label="Debes" value={mxn(totals.youOwe)} />
-      </Card>
+      <div className="grid grid-cols-2 gap-3">
+        <Card className="!p-4">
+          <p className="text-[13px] text-muted">Te deben</p>
+          <p className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-[#4cd98a]">{mxn(totals.owedToYou)}</p>
+        </Card>
+        <Card className="!p-4">
+          <p className="text-[13px] text-muted">Debes</p>
+          <p className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] text-[#ffb547]">{mxn(totals.youOwe)}</p>
+        </Card>
+      </div>
       <div className="mt-3 flex gap-2">
         <button className={`${primaryButton} flex-1`} onClick={() => setForm({ kind: "loan", person: "" })}>Nuevo préstamo</button>
         {solo ? null : (

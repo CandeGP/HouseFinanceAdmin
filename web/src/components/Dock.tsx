@@ -87,8 +87,8 @@ export function GastosTabs() {
   return (
     <div className="mb-5 flex gap-1 rounded-full bg-mist p-1 text-sm font-semibold">
       {[
-        { href: "/gastos", label: "Movimientos" },
-        { href: "/efectivo", label: "Efectivo" },
+        { href: "/gastos", label: "Gastos" },
+        { href: "/efectivo", label: "Pagos" },
         { href: "/meses", label: "A meses" },
       ].map((t) => (
         <Link key={t.href} href={t.href} aria-current={pathname === t.href ? "page" : undefined}

@@ -90,7 +90,7 @@ export const TUTORIALS = [
     title: "Préstamos y dividir cobros",
     summary: "Lleva lo que te deben y lo que debes.",
     steps: [
-      "Ve a Cuenta y entra a Préstamos y amigos.",
+      "Ve a Cuenta y entra a Amigos y saldos.",
       "Toca Nuevo préstamo, o Dividir cobro para repartir algo con tu pareja.",
       "Toca a la persona para abonar, liquidar o mandarle un recordatorio.",
     ],
