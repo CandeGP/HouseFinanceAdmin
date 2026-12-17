@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
-import { Bar, Card, CardChip, PageTitle, Tag } from "@/components/ui";
+import { Bar, Card, CardChip, PageTitle, Tag, fieldClass } from "@/components/ui";
+import { dailyAllowance } from "@/lib/allowance";
 import { cardAccent, cardLabel } from "@/lib/cards";
 import { currentMonth, dayLabel, monthKey, monthLabel, mxn, todayIso } from "@/lib/format";
 import { loanTotals, loanViews, type Loan, type Repayment } from "@/lib/loans";
 import { debtTotal, dueLine, nextPayment, paymentObligations, quincenaTotals, type Quincena } from "@/lib/plan";
 import { detectRecurring } from "@/lib/recurring";
 import { supabase } from "@/lib/supabase";
-import { spendingByCategory } from "@/lib/transactions";
+import { parseAmount, spendingByCategory } from "@/lib/transactions";
 
 const RECENT = 8;
 const DONUT_SLICES = 4;
@@ -65,6 +66,55 @@ function SpendCard({ month, slices, total }: { month: string; slices: { label: s
   );
 }
 
+/** Lo que queda por día del ingreso del mes. El ingreso es opcional y vive en la cuenta, no en la base. */
+function AllowanceCard({ income, spent, committed, today }: { income: number | null; spent: number; committed: number; today: string }) {
+  const [saved, setSaved] = useState(income);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setSaved(income), [income]);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const amount = parseAmount(text);
+    if (amount === null) return setError("Escribe un monto mayor a cero, por ejemplo 20000");
+    const { error: failed } = await supabase.auth.updateUser({ data: { monthly_income: amount } });
+    if (failed) return setError("No se pudo guardar. Intenta otra vez.");
+    setSaved(amount);
+    setEditing(false);
+    setError(null);
+  }
+
+  const form = (
+    <form onSubmit={save} className="mt-3 flex gap-2">
+      <input className={`${fieldClass} min-w-0 flex-1`} inputMode="decimal" aria-label="Ingreso mensual" placeholder="Tu ingreso mensual" value={text} onChange={(e) => setText(e.target.value)} />
+      <button className="rounded-full bg-accent px-5 font-semibold text-on-accent">Guardar</button>
+    </form>
+  );
+  const a = saved ? dailyAllowance(saved, spent, committed, today) : null;
+  return (
+    <Card className="!p-5">
+      <p className="text-sm text-muted">Puedes gastar hoy</p>
+      {a ? (
+        <>
+          <p className="text-3xl font-bold tracking-[-0.04em]">{mxn(a.perDay)}</p>
+          <p className="text-sm text-muted">
+            {a.margin > 0 ? `Te quedan ${mxn(a.margin)} este mes, para ${a.daysLeft} día(s)` : `Ya pasaste tu ingreso por ${mxn(-a.margin)}`}
+            {committed > 0 ? ` · incluye ${mxn(committed)} de cargos fijos` : ""}
+          </p>
+          {editing ? form : <button className="mt-2 py-1 text-sm font-semibold text-accent" onClick={() => { setText(String(saved)); setEditing(true); }}>Cambiar ingreso</button>}
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-muted">Dinos cuánto ganas al mes y te calculamos cuánto puedes gastar cada día. Solo lo ves tú.</p>
+          {form}
+        </>
+      )}
+      {error ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
+    </Card>
+  );
+}
+
 function Entry({ href, title, detail }: { href: string; title: string; detail: string }) {
   return (
     <Link href={href} className="block">
@@ -84,6 +134,14 @@ export default function Resumen() {
   const visible = (owner: string) => scope === "both" || owner === uid;
   const [loans, setLoans] = useState<{ loans: Loan[]; repayments: Repayment[] }>({ loans: [], repayments: [] });
   const [open, setOpen] = useState<"first" | "second" | null>(null);
+  const [income, setIncome] = useState<number | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      const value = Number(data.user?.user_metadata?.monthly_income);
+      setIncome(value > 0 ? value : null);
+    });
+  }, []);
 
   // Si los préstamos no cargan, el resto del resumen sigue funcionando.
   useEffect(() => {
@@ -102,6 +160,10 @@ export default function Resumen() {
   const pending = finance.txs.filter((t) => t.status === "pending_review" && t.owner_id === uid).length;
   const owed = loanTotals(loanViews(loans.loans.filter((l) => visible(l.owner_id)), loans.repayments));
   const recurring = detectRecurring(txs, today);
+  const mine = txs.filter((t) => t.owner_id === uid);
+  const monthEnd = `${month}-31`;
+  const mySpent = mine.filter((t) => t.status === "confirmed" && monthKey(t.occurred_at) === month).reduce((sum, t) => sum + t.amount, 0);
+  const myCommitted = detectRecurring(mine, today).filter((c) => c.nextExpected <= monthEnd).reduce((sum, c) => sum + c.amount, 0);
 
   const ranked = cards
     .flatMap((card) => {
@@ -164,6 +226,8 @@ export default function Resumen() {
           ))}
         </Card>
       ) : null}
+
+      <section className="mt-4"><AllowanceCard income={income} spent={mySpent} committed={myCommitted} today={today} /></section>
 
       <section className="mt-4 grid gap-3 lg:grid-cols-2 lg:gap-6">
         {monthTotal > 0 ? <SpendCard month={monthLabel(month)} slices={slices} total={monthTotal} /> : null}
