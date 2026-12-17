@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
-import { Card, fieldClass, primaryButton, Stat } from "@/components/ui";
+import { Bar, Card, fieldClass, primaryButton, Stat } from "@/components/ui";
 import { cardAccent, cardLabel } from "@/lib/cards";
-import { dayLabel, mxn, todayIso } from "@/lib/format";
-import { balanceMessage, compareBalance, debtTotal, parseBankBalance } from "@/lib/plan";
+import { dayLabel, mxn, payLabel, todayIso } from "@/lib/format";
+import { balanceMessage, compareBalance, debtTotal, dueLine, nextPayment, parseBankBalance } from "@/lib/plan";
 import { supabase } from "@/lib/supabase";
 
 export default function DetallePage() {
@@ -78,6 +78,55 @@ function Detalle() {
         {card.alt_last4?.length ? <p className="mt-2 text-sm text-muted">También aparece como: {card.alt_last4.map((x) => `•••• ${x}`).join(", ")}</p> : null}
         {card.frozen ? <p className="mt-2 text-sm text-muted">Congelada: no se ofrece al registrar gastos.</p> : null}
       </Card>
+
+      {estimate ? (
+        <Card className="mt-3 !p-4">
+          {finance.payStatus[card.id] ? (
+            <p className={`text-sm font-semibold ${finance.payStatus[card.id].status === "overdue" ? "text-red-600 dark:text-red-400" : ""}`}>
+              {payLabel(finance.payStatus[card.id])}
+            </p>
+          ) : null}
+          {(() => {
+            const next = nextPayment(estimate, finance.payStatus[card.id], todayIso());
+            return next ? <p className="mt-1 text-sm"><span className="font-bold">{mxn(next.amount)}</span> · {dueLine(next, dayLabel)}</p> : null;
+          })()}
+          <dl className="mt-4 grid grid-cols-2 gap-y-3 text-sm">
+            <dt className="text-muted">Ciclo</dt>
+            <dd className="text-right font-semibold">{dayLabel(estimate.cycle_start)} – {dayLabel(estimate.cycle_end)}</dd>
+            <dt className="text-muted">Fecha de pago</dt>
+            <dd className="text-right font-semibold">{dayLabel(estimate.due_date)}</dd>
+            <dt className="text-muted">Contado</dt>
+            <dd className="text-right font-semibold">{mxn(estimate.cycle_contado_total)}</dd>
+            <dt className="text-muted">Mensualidades MSI</dt>
+            <dd className="text-right font-semibold">{mxn(estimate.cycle_msi_total)}</dd>
+            <dt className="text-muted">Total del ciclo</dt>
+            <dd className="text-right text-lg font-semibold tracking-[-0.03em]">{mxn(estimate.cycle_total)}</dd>
+            <dt className="text-muted">MSI restante</dt>
+            <dd className="text-right font-semibold">{mxn(estimate.msi_remaining)}</dd>
+          </dl>
+        </Card>
+      ) : null}
+
+      {card.monthly_budget !== null ? (
+        <Card className="mt-3 !p-4">
+          {(() => {
+            const spent = finance.monthSpend[card.id]?.spent ?? 0;
+            const over = spent > card.monthly_budget;
+            return (
+              <>
+                <div className="mb-1 flex justify-between gap-3 text-sm">
+                  <span className="font-semibold">Presupuesto del mes</span>
+                  <span className={over ? "font-semibold text-red-600 dark:text-red-400" : "text-muted"}>{mxn(spent)} de {mxn(card.monthly_budget)}</span>
+                </div>
+                <Bar pct={(spent / card.monthly_budget) * 100} />
+                {over ? <p className="mt-1 text-sm text-red-600 dark:text-red-400">Te pasaste por {mxn(spent - card.monthly_budget)}</p> : null}
+              </>
+            );
+          })()}
+        </Card>
+      ) : mine ? (
+        <p className="mt-3 text-sm text-muted">Toca Editar para fijar un presupuesto mensual</p>
+      ) : null}
 
       {mine && !debit ? (
         <>

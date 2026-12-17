@@ -85,3 +85,18 @@ export function paidInstant(date: string, today: string, now: Date, original?: s
   }
   return date === today ? now.toISOString() : new Date(`${date}T12:00`).toISOString();
 }
+
+/** Texto oscuro sobre colores claros (amarillo, naranja) y blanco sobre los oscuros, para que siempre se lea. */
+export function inkFor(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? "#1A1442" : "#FFFFFF";
+}
+
+/** Días que faltan para el próximo corte (0 = hoy); en meses cortos el corte cae el último día. */
+export function daysUntilCut(today: string, cutoffDay: number): number {
+  const [y, m, d] = today.split("-").map(Number);
+  const cutIn = (year: number, month: number) => Date.UTC(year, month - 1, Math.min(cutoffDay, new Date(Date.UTC(year, month, 0)).getUTCDate()));
+  const thisMonth = cutIn(y, m);
+  const next = thisMonth >= Date.UTC(y, m - 1, d) ? thisMonth : m === 12 ? cutIn(y + 1, 1) : cutIn(y, m + 1);
+  return Math.round((next - Date.UTC(y, m - 1, d)) / 86_400_000);
+}

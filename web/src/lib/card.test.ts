@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { paidInstant, splitPayment, validateCard, type CardDraft } from "./card.ts";
+import { daysUntilCut, inkFor, paidInstant, splitPayment, validateCard, type CardDraft } from "./card.ts";
 
 const draft: CardDraft = {
   kind: "credit", brand: "visa", name: " Azul ", bank: "BBVA", last4: "1234", limitText: "$30,000",
@@ -37,4 +37,17 @@ test("el pago de otro día queda al mediodía y al editar se conserva la hora", 
   assert.equal(paidInstant("2026-12-10", "2026-12-16", now), new Date(2026, 11, 10, 12).toISOString());
   const original = new Date(2026, 11, 10, 18, 30).toISOString();
   assert.equal(paidInstant("2026-12-10", "2026-12-16", now, original), original);
+});
+
+test("días al corte: hoy, este mes, el siguiente, cambio de año y mes corto", () => {
+  assert.equal(daysUntilCut("2026-12-16", 16), 0);
+  assert.equal(daysUntilCut("2026-12-16", 20), 4);
+  assert.equal(daysUntilCut("2026-12-16", 5), 20);
+  assert.equal(daysUntilCut("2026-12-30", 5), 6);
+  assert.equal(daysUntilCut("2027-02-10", 31), 18);
+});
+
+test("texto oscuro sobre amarillo y blanco sobre azul", () => {
+  assert.equal(inkFor("#F59E0B"), "#1A1442");
+  assert.equal(inkFor("#375390"), "#FFFFFF");
 });

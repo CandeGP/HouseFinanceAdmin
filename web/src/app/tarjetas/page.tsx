@@ -3,26 +3,72 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useFinance } from "@/components/Shell";
-import { Bar, Card, PageTitle, Tag, primaryButton } from "@/components/ui";
-import { cardAccent, cardLabel } from "@/lib/cards";
-import { dayLabel, mxn, payLabel, todayIso } from "@/lib/format";
-import { balanceMessage, compareBalance, debtTotal, dueLine, nextPayment } from "@/lib/plan";
+import { WalletStack } from "@/components/WalletStack";
+import { Bar, Card } from "@/components/ui";
+import { daysUntilCut } from "@/lib/card";
+import type { Card as CardRow } from "@/lib/data";
+import { mxn, todayIso } from "@/lib/format";
+import { debtTotal } from "@/lib/plan";
 import { supabase } from "@/lib/supabase";
 
-export default function Tarjetas() {
-  const { finance, uid, scope, solo, reload } = useFinance();
-  const today = todayIso();
-  const cards = finance.cards.filter((c) => scope === "both" || c.owner_id === uid);
-  const ownerLabel = (id: string) => finance.members.find((m) => m.user_id === id)?.display_name ?? "—";
+const cut = (days: number) => (days === 0 ? "Corte hoy" : days === 1 ? "Corte mañana" : `Corte en ${days} días`);
+const panelButton = "flex h-11 flex-1 items-center justify-center rounded-[14px] border border-line bg-card text-[13px] font-semibold";
 
-  const [archived, setArchived] = useState<{ id: string; name: string; last4: string }[]>([]);
+/** Importe con los centavos más chicos, como en Android. */
+function Amount({ value }: { value: number }) {
+  const [whole, cents] = mxn(value).split(".");
+  return <p className="mb-3 mt-1 text-[28px] font-extrabold tracking-[-0.03em]">{whole}<span className="text-[17px]">.{cents}</span></p>;
+}
+
+/** Resumen de la tarjeta al frente: saldo, corte, uso del límite y accesos (Pagar, Detalle, Editar). */
+function SummaryPanel({ card, debt, mine, canPay }: { card: CardRow; debt: number; mine: boolean; canPay: boolean }) {
+  const fraction = card.credit_limit > 0 ? Math.min(debt / card.credit_limit, 1) : 0;
+  return (
+    <Card className="!px-[18px] !py-4">
+      {card.kind === "debit" ? (
+        <>
+          <p className="text-[15px] font-bold">Tarjeta de débito</p>
+          <p className="mt-0.5 text-xs text-muted">No tiene corte, pago ni límite. Sus compras aparecen en Detalle.</p>
+        </>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[13px] text-muted">Saldo actual</span>
+            <span className="rounded-full bg-[color-mix(in_srgb,#f59e0b_18%,transparent)] px-2.5 py-1 text-xs font-bold text-[#f59e0b]">
+              {cut(daysUntilCut(todayIso(), card.cutoff_day))}
+            </span>
+          </div>
+          <Amount value={debt} />
+          <Bar pct={fraction * 100} />
+          <div className="mt-2 flex justify-between text-xs text-muted">
+            <span>{Math.round(fraction * 100)}% de tu límite</span>
+            <span>Límite {mxn(card.credit_limit)}</span>
+          </div>
+        </>
+      )}
+      <div className="mt-3.5 flex gap-2.5">
+        {mine && canPay ? <Link href={`/pagar?card=${card.id}`} className="flex h-11 flex-1 items-center justify-center rounded-[14px] text-[13px] font-bold text-on-accent [background:var(--accent-grad)]">Pagar</Link> : null}
+        <Link href={`/detalle?card=${card.id}`} className={panelButton}>Detalle</Link>
+        {mine ? <Link href={`/tarjeta?id=${card.id}`} className={panelButton}>Editar</Link> : null}
+      </div>
+    </Card>
+  );
+}
+
+export default function Tarjetas() {
+  const { finance, uid, scope, reload } = useFinance();
+  const mineCards = finance.cards.filter((c) => c.owner_id === uid);
+  const partnerCards = scope === "both" ? finance.cards.filter((c) => c.owner_id !== uid) : [];
+  const ownerName = (id: string) => finance.members.find((m) => m.user_id === id)?.display_name ?? "tu pareja";
+
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [archived, setArchived] = useState<{ id: string; name: string; bank: string; last4: string }[]>([]);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   useEffect(() => {
-    supabase.from("cards").select("id,name,last4").eq("archived", true).eq("owner_id", uid)
+    supabase.from("cards").select("id,name,bank,last4").eq("archived", true).eq("owner_id", uid)
       .then(({ data }) => setArchived(data ?? []));
   }, [uid, finance]);
-
-  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   async function restore(id: string) {
     setRestoreError(null);
@@ -31,155 +77,50 @@ export default function Tarjetas() {
     reload();
   }
 
+  const group = (label: string, cards: CardRow[], mine: boolean) => {
+    if (cards.length === 0) return null;
+    const current = cards.find((c) => c.id === picked[label]) ?? cards[0];
+    return (
+      <section key={label} className="mt-6">
+        <h2 className="mb-3 text-sm font-semibold text-muted">{label}</h2>
+        <WalletStack cards={cards} selectedId={current.id} onSelect={(id) => setPicked((p) => ({ ...p, [label]: id }))} />
+        <div className="mt-3">
+          <SummaryPanel card={current} debt={debtTotal(finance.estimates[current.id], finance.payStatus[current.id])} mine={mine} canPay={Boolean(finance.payStatus[current.id])} />
+        </div>
+      </section>
+    );
+  };
+
   return (
-    <>
-      <PageTitle title="Tarjetas" subtitle="Ciclo actual, fecha de pago y uso del límite." />
-      <Link href="/tarjeta" className={`${primaryButton} mb-4 block text-center md:inline-block md:px-8`}>Agregar tarjeta</Link>
-      <Link href="/estado" className="mb-4 block rounded-full border border-line bg-card py-3 text-center font-semibold md:ml-3 md:inline-block md:px-8">
-        Subir estado de cuenta
+    <div className="mx-auto max-w-md">
+      <header className="mb-5 flex items-center justify-between gap-3">
+        <h1 className="text-[clamp(32px,7vw,48px)] font-bold leading-none tracking-[-0.05em]">Tarjetas</h1>
+        <Link href="/tarjeta" aria-label="Agregar tarjeta" className="grid size-11 place-items-center rounded-full border border-line bg-card text-2xl">+</Link>
+      </header>
+
+      <Link href="/estado" className="flex min-h-14 items-center justify-between gap-3 rounded-3xl border border-line bg-card px-5 font-semibold">
+        <span>Importar estado de cuenta (PDF)</span>
+        <span aria-hidden className="text-muted">›</span>
       </Link>
 
-      <section className="grid gap-6 md:grid-cols-2">
-        {cards.map((card) => {
-          const est = finance.estimates[card.id];
-          return (
-            <Card key={card.id} style={{ borderTop: `6px solid ${cardAccent(card)}` }}>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-semibold tracking-[-0.03em]">
-                    <Link href={`/detalle?card=${card.id}`}>{card.name} <span aria-hidden className="text-muted">›</span></Link>
-                  </h2>
-                  <p className="text-muted">{cardLabel(card)}</p>
-                </div>
-                <div className="flex gap-2">
-                  {card.has_cashback ? <Tag>Cashback</Tag> : null}
-                  {solo ? null : <Tag>{ownerLabel(card.owner_id)}</Tag>}
-                </div>
-              </div>
-
-              {finance.payStatus[card.id] ? (
-                <p
-                  className={
-                    finance.payStatus[card.id].status === "overdue"
-                      ? "mt-4 text-sm font-semibold text-red-600 dark:text-red-400"
-                      : "mt-4 text-sm font-semibold"
-                  }
-                >
-                  {payLabel(finance.payStatus[card.id])}
-                </p>
-              ) : null}
-
-              {(() => {
-                const next = nextPayment(est, finance.payStatus[card.id], today);
-                return next ? (
-                  <p className="mt-2 text-sm">
-                    <span className="font-bold">{mxn(next.amount)}</span> · {dueLine(next, dayLabel)}
-                  </p>
-                ) : null;
-              })()}
-
-              {card.monthly_budget !== null ? (
-                <div className="mt-6">
-                  {(() => {
-                    const spent = finance.monthSpend[card.id]?.spent ?? 0;
-                    const over = spent > card.monthly_budget;
-                    return (
-                      <>
-                        <div className="mb-1 flex justify-between text-sm">
-                          <span className="font-semibold">Presupuesto del mes</span>
-                          <span className={over ? "font-semibold text-red-600 dark:text-red-400" : "text-muted"}>
-                            {mxn(spent)} de {mxn(card.monthly_budget)}
-                          </span>
-                        </div>
-                        <Bar pct={(spent / card.monthly_budget) * 100} />
-                        {over ? (
-                          <p className="mt-1 text-sm text-red-600 dark:text-red-400">
-                            Te pasaste por {mxn(spent - card.monthly_budget)}
-                          </p>
-                        ) : null}
-                      </>
-                    );
-                  })()}
-                </div>
-              ) : null}
-
-              {est ? (
-                <>
-                  <div className="mt-6">
-                    <div className="mb-1 flex justify-between text-sm">
-                      <span className="font-semibold">Uso del límite</span>
-                      <span className="text-muted">{Math.round(est.usage_pct)}% de {mxn(est.credit_limit)}</span>
-                    </div>
-                    <Bar pct={est.usage_pct} />
-                  </div>
-                  <dl className="mt-6 grid grid-cols-2 gap-y-3 text-sm">
-                    <dt className="text-muted">Ciclo</dt>
-                    <dd className="text-right font-semibold">{dayLabel(est.cycle_start)} – {dayLabel(est.cycle_end)}</dd>
-                    <dt className="text-muted">Fecha de pago</dt>
-                    <dd className="text-right font-semibold">{dayLabel(est.due_date)}</dd>
-                    <dt className="text-muted">Contado</dt>
-                    <dd className="text-right font-semibold">{mxn(est.cycle_contado_total)}</dd>
-                    <dt className="text-muted">Mensualidades MSI</dt>
-                    <dd className="text-right font-semibold">{mxn(est.cycle_msi_total)}</dd>
-                    <dt className="text-muted">Total del ciclo</dt>
-                    <dd className="text-right text-lg font-semibold tracking-[-0.03em]">{mxn(est.cycle_total)}</dd>
-                    <dt className="text-muted">MSI restante</dt>
-                    <dd className="text-right font-semibold">{mxn(est.msi_remaining)}</dd>
-                    <dt className="font-semibold">Debes en total</dt>
-                    <dd className="text-right text-lg font-bold tracking-[-0.03em]">
-                      {mxn(debtTotal(est, finance.payStatus[card.id]))}
-                    </dd>
-                  </dl>
-                  {(() => {
-                    const check = finance.balanceChecks[card.id];
-                    if (!check) return null;
-                    const cmp = compareBalance(debtTotal(est, finance.payStatus[card.id]), check.bank_balance);
-                    return (
-                      <div className="mt-4 rounded-xl bg-canvas p-4 text-sm">
-                        <p className="text-muted">
-                          Banco {mxn(check.bank_balance)} ({dayLabel(check.checked_on)}) · la app suma {mxn(cmp.app)}
-                        </p>
-                        <p className={cmp.verdict === "match" ? "mt-1 font-semibold" : "mt-1 font-semibold text-red-600 dark:text-red-400"}>
-                          {balanceMessage(cmp, mxn)}
-                        </p>
-                      </div>
-                    );
-                  })()}
-                </>
-              ) : (
-                <p className="mt-6 text-muted">
-                  {card.kind === "debit" ? "Tarjeta de débito: no tiene corte, pago ni límite." : "Sin ciclo calculado todavía."}
-                </p>
-              )}
-              {card.owner_id === uid ? (
-                <div className="mt-5 flex gap-2">
-                  {finance.payStatus[card.id] ? (
-                    <Link href={`/pagar?card=${card.id}`} className={`${primaryButton} flex-1 text-center`}>Pagar</Link>
-                  ) : null}
-                  <Link href={`/tarjeta?id=${card.id}`} className="flex-1 rounded-full border border-line bg-card py-3 text-center font-semibold">
-                    Editar
-                  </Link>
-                </div>
-              ) : null}
-              {card.frozen ? <p className="mt-2 text-sm text-muted">Congelada: no se ofrece al registrar gastos.</p> : null}
-            </Card>
-          );
-        })}
-        {cards.length === 0 ? <Card><p className="text-muted">No hay tarjetas registradas.</p></Card> : null}
-      </section>
-
-      {archived.length > 0 ? (
-        <section className="mt-6">
-          <h2 className="mb-2 text-xs font-bold tracking-[0.08em] text-muted">ARCHIVADAS</h2>
-          {restoreError ? <p className="mb-2 text-sm text-red-600 dark:text-red-400">{restoreError}</p> : null}
-          {archived.map((c) => (
-            <Card key={c.id} className="mb-2 flex items-center justify-between !p-3.5">
-              <span>{c.name} ••{c.last4}</span>
-              <button onClick={() => restore(c.id)} className="py-2 font-semibold text-accent">Restaurar</button>
-            </Card>
-          ))}
-        </section>
+      {mineCards.length === 0 && partnerCards.length === 0 ? (
+        <p className="mt-6 text-muted">Sin tarjetas. Agrega tus tarjetas de crédito con el botón +.</p>
       ) : null}
-    </>
+      {group("Mis tarjetas", mineCards, true)}
+      {partnerCards.length > 0 ? group(`Tarjetas de ${ownerName(partnerCards[0].owner_id)}`, partnerCards, false) : null}
+
+      <h2 className="mb-2 mt-8 text-sm font-semibold text-muted">Archivadas ({archived.length})</h2>
+      {restoreError ? <p className="mb-2 text-sm text-red-600 dark:text-red-400">{restoreError}</p> : null}
+      {archived.length === 0 ? <p className="text-sm text-muted">Ninguna por ahora. Las tarjetas que archives aparecerán aquí para restaurarlas.</p> : null}
+      {archived.map((c) => (
+        <Card key={c.id} className="mb-2 flex items-center justify-between gap-3 !p-3">
+          <span className="min-w-0">
+            <span className="block truncate font-semibold">{c.name}</span>
+            <span className="block text-xs text-muted">{c.bank} •••• {c.last4} · conserva sus gastos</span>
+          </span>
+          <button onClick={() => restore(c.id)} className="shrink-0 py-2 font-semibold text-accent">Restaurar</button>
+        </Card>
+      ))}
+    </div>
   );
 }
