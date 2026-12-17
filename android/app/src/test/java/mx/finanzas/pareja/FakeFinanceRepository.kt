@@ -413,6 +413,13 @@ class FakeFinanceRepository : FinanceRepository {
         loanRepaymentList.removeAll { it.id == id }
     }
 
+    var income: Double? = null
+    override suspend fun monthlyIncome() = income
+    override suspend fun setMonthlyIncome(amount: Double) {
+        failIfNeeded()
+        income = amount
+    }
+
     var goalList: MutableList<mx.finanzas.pareja.data.SavingsGoal> = mutableListOf()
     var searchResults: List<mx.finanzas.pareja.data.Transaction> = emptyList()
     val searches = mutableListOf<String>()

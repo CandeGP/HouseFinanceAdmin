@@ -84,9 +84,11 @@ corte y cuánto hay que pagar. App Android + dashboard web + backend en Supabase
   Efectivo / A meses, Préstamos y Amigos, Dividir, Importar estado de cuenta, Cuenta, tutoriales de primer
   uso) y el mismo login (correo o Google). Se instala en iPhone y Android, es responsivo y distingue si se abre
   en el navegador o ya instalada: el bloqueo con huella/Face ID solo se ofrece en la PWA instalada.
-- **Solo en la web por ahora**: "Puedes gastar hoy" (ingreso del mes menos lo gastado y lo comprometido,
-  entre los días que faltan), cargos recurrentes con aviso, exportar los gastos del mes a CSV, resumen del mes
-  como imagen para compartir, foto del ticket en cada gasto y modo sin conexión (ves lo último que cargó y los
+- **"Puedes gastar hoy"** (app y web): tu ingreso mensual (opcional, solo lo ves tú) menos lo gastado, los
+  cargos fijos y lo que apartas para tus metas, entre los días que faltan del mes.
+- **Exportar a CSV** (app y web): los gastos del mes tal como los ves (filtros incluidos), listos para Excel.
+- **Solo en la web por ahora**: resumen del mes como imagen para compartir, foto del ticket en cada gasto y
+  modo sin conexión (ves lo último que cargó y los
   gastos nuevos esperan en cola hasta que vuelve la red).
 - **Login con límite de intentos** (web y Android): ver "Seguridad" más abajo.
 - **Actualizaciones dentro de la app**: al abrirla avisa si hay versión nueva (`latest.json` en el bucket
@@ -204,13 +206,12 @@ Authentication si no quieres confirmar correos.
 
 ## Estado
 
-Publicado: app Android 1.22.0 (incluye metas de ahorro, búsqueda global y el aviso que sugiere abonar un
+Publicado: app Android 1.22.0 (la 1.23.0, con "Puedes gastar hoy" y CSV, está compilada pero sin publicar; incluye metas de ahorro, búsqueda global y el aviso que sugiere abonar un
 préstamo cuando recibes una transferencia de quien te debe; los patrones de esa detección son genéricos y
 faltan notificaciones reales de bancos para afinarlos) y la web/PWA con las funciones de arriba.
 
 Pendiente:
-- Llevar a Android lo que hoy es solo web: "Puedes gastar hoy", exportar CSV, foto del ticket, resumen
-  compartible y modo sin conexión.
+- Llevar a Android lo que hoy es solo web: foto del ticket, resumen compartible y modo sin conexión.
 - Probar la PWA en un iPhone real (instalación, Face ID, compartir) y después añadir notificaciones Web Push.
 - Respaldos automáticos de la base (pausado).
 - Las pruebas pgTAP de metas y de `evidence_path` no existen todavía; las migraciones ya están en producción.

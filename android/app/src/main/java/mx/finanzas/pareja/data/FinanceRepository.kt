@@ -178,6 +178,10 @@ interface FinanceRepository {
     suspend fun updateLoanRepayment(id: String, patch: LoanRepaymentPatch)
     suspend fun deleteLoanRepayment(id: String)
 
+    /** Ingreso mensual opcional, guardado en los datos de la cuenta (no en la base); null si no lo ha dicho. */
+    suspend fun monthlyIncome(): Double?
+    suspend fun setMonthlyIncome(amount: Double)
+
     // Metas de ahorro
     suspend fun savingsGoals(): List<SavingsGoal>
     suspend fun addSavingsGoal(goal: NewSavingsGoal)

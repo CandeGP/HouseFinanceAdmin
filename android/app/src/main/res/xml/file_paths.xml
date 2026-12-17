@@ -4,4 +4,6 @@
     <cache-path name="evidence" path="evidence/" />
     <!-- APK de la actualización descargada, para entregarlo al instalador del sistema -->
     <cache-path name="updates" path="updates/" />
+    <!-- CSV de gastos exportado, para compartirlo -->
+    <cache-path name="exports" path="exports/" />
 </paths>

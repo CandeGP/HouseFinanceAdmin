@@ -79,6 +79,7 @@ import mx.finanzas.pareja.domain.RecurringCharge
 import mx.finanzas.pareja.domain.dueLine
 import mx.finanzas.pareja.domain.sortByDue
 import mx.finanzas.pareja.domain.formatDayMonthEs
+import mx.finanzas.pareja.domain.Allowance
 import mx.finanzas.pareja.domain.formatMxn
 import mx.finanzas.pareja.domain.debtTotal
 import mx.finanzas.pareja.ui.components.Amount
@@ -166,6 +167,7 @@ fun DashboardScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 16.dp + LocalDockInset.current),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                item { AllowanceCard(state.allowance, state.allowance != null, state.incomeError, vm::saveIncome) }
                 item {
                     QuincenaCards(state.quincenas, state.firstQuincenaActive) { title, quincena -> openQuincena = title to quincena }
                 }
@@ -537,6 +539,42 @@ private fun EntryRow(icon: ImageVector, tint: Color, title: String, subtitle: St
                 tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                 modifier = Modifier.size(16.dp),
             )
+        }
+    }
+}
+
+/** «Puedes gastar hoy»: el ingreso es opcional, solo lo ve el usuario y vive en su cuenta. */
+@Composable
+private fun AllowanceCard(allowance: Allowance?, committed: Boolean, error: String?, onSave: (String) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Puedes gastar hoy", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+            if (allowance != null) {
+                Text(formatMxn(allowance.perDay), fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (allowance.margin > 0) "Te quedan ${formatMxn(allowance.margin)} este mes, para ${allowance.daysLeft} día(s)"
+                    else "Ya pasaste tu ingreso por ${formatMxn(-allowance.margin)}",
+                    fontSize = 13.sp,
+                )
+                if (committed) Text("Incluye cargos fijos y lo que apartas para tus metas", fontSize = 12.sp)
+            } else {
+                Text("Dinos cuánto ganas al mes y te calculamos cuánto puedes gastar cada día. Solo lo ves tú.", fontSize = 13.sp)
+            }
+            if (editing || allowance == null) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = text, onValueChange = { text = it }, singleLine = true, label = { Text("Ingreso mensual") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { onSave(text); editing = false }) { Text("Guardar") }
+                }
+            } else {
+                TextButton(onClick = { editing = true }) { Text("Cambiar ingreso") }
+            }
+            ErrorText(error)
         }
     }
 }

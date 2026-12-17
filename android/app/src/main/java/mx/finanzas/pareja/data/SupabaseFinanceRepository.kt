@@ -34,6 +34,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 fun createSupabase(url: String, key: String): SupabaseClient =
@@ -493,6 +495,17 @@ class SupabaseFinanceRepository(private val client: SupabaseClient, private val 
         client.postgrest.from("loan_repayments").delete {
             filter { eq("id", id) }
         }
+    }
+
+    // ---- Ingreso mensual (metadatos de la cuenta, igual que la web)
+    override suspend fun monthlyIncome(): Double? {
+        client.auth.awaitInitialization()
+        val value = client.auth.currentUserOrNull()?.userMetadata?.get("monthly_income")?.jsonPrimitive?.doubleOrNull
+        return value?.takeIf { it > 0 }
+    }
+
+    override suspend fun setMonthlyIncome(amount: Double) {
+        client.auth.updateUser { data { put("monthly_income", amount) } }
     }
 
     // ---- Metas de ahorro

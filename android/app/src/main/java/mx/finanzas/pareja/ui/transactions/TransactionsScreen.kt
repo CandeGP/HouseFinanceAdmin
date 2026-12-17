@@ -45,6 +45,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import mx.finanzas.pareja.domain.transactionsCsv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -140,6 +142,17 @@ fun TransactionsScreen(
                 onNext = vm::nextMonth,
             )
             ErrorText(state.error, Modifier.padding(horizontal = 20.dp))
+            val context = LocalContext.current
+            if (state.items.isNotEmpty()) {
+                TextButton(onClick = {
+                    shareCsv(context, state.year, state.month, transactionsCsv(
+                        state.items,
+                        cardName = { cardsById[it]?.name },
+                        categoryName = { categoryNames[it] },
+                        ownerName = { memberNames[it] },
+                    ))
+                }, modifier = Modifier.padding(start = 12.dp)) { Text("Exportar CSV") }
+            }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -405,4 +418,17 @@ private fun SliceList(slices: List<SpendingSlice>) {
             }
         }
     }
+}
+
+/** Guarda el CSV en la caché y abre el menú de compartir; un archivo, no texto, para que Excel lo abra. */
+private fun shareCsv(context: android.content.Context, year: Int, month: Int, csv: String) {
+    val file = java.io.File(context.cacheDir, "exports").apply { mkdirs() }.resolve("gastos-%04d-%02d.csv".format(year, month))
+    file.writeText(csv)
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/csv"
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(android.content.Intent.createChooser(send, "Exportar gastos"))
 }

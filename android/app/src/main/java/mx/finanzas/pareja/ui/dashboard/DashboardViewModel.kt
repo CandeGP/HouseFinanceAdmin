@@ -15,8 +15,14 @@ import mx.finanzas.pareja.data.CardCycleStatus
 import mx.finanzas.pareja.data.Category
 import mx.finanzas.pareja.data.FinanceRepository
 import mx.finanzas.pareja.data.Transaction
+import mx.finanzas.pareja.data.TxStatus
 import mx.finanzas.pareja.data.userMessage
+import mx.finanzas.pareja.domain.Allowance
 import mx.finanzas.pareja.domain.CardCycleView
+import mx.finanzas.pareja.domain.dailyAllowance
+import mx.finanzas.pareja.domain.parseAmount
+import mx.finanzas.pareja.domain.setAside
+import kotlinx.datetime.plus
 import mx.finanzas.pareja.domain.DashboardSummary
 import mx.finanzas.pareja.domain.NO_QUINCENAS
 import mx.finanzas.pareja.domain.NextPayment
@@ -58,6 +64,10 @@ data class DashboardUiState(
     val loanTotals: LoanTotals = LoanTotals(owedToYou = 0.0, youOwe = 0.0),
     /** La quincena en curso es la 1ª (días 1 al 15); si no, la 2ª. Se marca en amarillo en Resumen. */
     val firstQuincenaActive: Boolean = true,
+    /** Ingreso mensual (opcional, solo del usuario) y lo que puede gastar hoy; null si no ha dado su ingreso. */
+    val income: Double? = null,
+    val allowance: Allowance? = null,
+    val incomeError: String? = null,
 )
 
 /** Último día de la 1ª quincena; del siguiente en adelante cuenta la 2ª. */
@@ -74,6 +84,9 @@ class DashboardViewModel(
     private var allViews: List<CardCycleView> = emptyList()
     private var allTransactions: List<Transaction> = emptyList()
     private var allCategories: List<Category> = emptyList()
+    private var income: Double? = null
+    /** Lo que se aparta al mes para las metas de ahorro; si no responden, no resta nada. */
+    private var goalsReserve = 0.0
 
     init {
         load()
@@ -101,12 +114,48 @@ class DashboardViewModel(
                     val mine = repo.loans().filter { it.ownerId == userId }
                     loanTotals(buildLoanViews(mine, repo.loanRepayments().filter { r -> mine.any { it.id == r.loanId } }))
                 }.getOrDefault(LoanTotals(owedToYou = 0.0, youOwe = 0.0))
+                income = runCatching { repo.monthlyIncome() }.getOrNull()
+                goalsReserve = runCatching {
+                    repo.savingsGoals().filter { it.ownerId == userId }.sumOf { setAside(it.targetAmount, it.savedAmount, it.dueOn, ref).perMonth }
+                }.getOrDefault(0.0)
                 _state.update { it.copy(pendingCount = pending, statuses = statuses, loanTotals = loans) }
                 publish(loading = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = userMessage(e)) }
+            }
+        }
+    }
+
+    /** Siempre con lo mío, aunque la vista sea «Ambos»: el ingreso es de una sola persona. */
+    private fun allowanceFor(now: LocalDate): Allowance? {
+        val monthly = income ?: return null
+        val mine = allTransactions.filter { it.ownerId == userId }
+        val spent = mine
+            .filter { it.status == TxStatus.CONFIRMED && it.occurredAt.year == now.year && it.occurredAt.monthNumber == now.monthNumber }
+            .sumOf { it.amount }
+        val monthEnd = LocalDate(now.year, now.monthNumber, 1).plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
+        val committed = detectRecurring(mine, now).filter { it.nextExpected <= monthEnd }.sumOf { it.amount } + goalsReserve
+        return dailyAllowance(monthly, spent, committed, now)
+    }
+
+    fun saveIncome(text: String) {
+        val amount = parseAmount(text)
+        if (amount == null || amount <= 0) {
+            _state.update { it.copy(incomeError = "Escribe un monto mayor a cero, por ejemplo 20000") }
+            return
+        }
+        viewModelScope.launch {
+            try {
+                repo.setMonthlyIncome(amount)
+                income = amount
+                _state.update { it.copy(incomeError = null) }
+                publish(loading = _state.value.loading)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(incomeError = userMessage(e)) }
             }
         }
     }
@@ -136,6 +185,8 @@ class DashboardViewModel(
                 nextPayments = payments,
                 monthSpend = spendingByCategory(thisMonth, allCategories),
                 firstQuincenaActive = now.dayOfMonth <= FIRST_QUINCENA_LAST_DAY,
+                income = income,
+                allowance = allowanceFor(now),
                 quincenas = quincenaTotals(
                     visible.flatMap { view -> paymentObligations(view, _state.value.statuses[view.card.id], now) },
                     now,
