@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
-import { Bar, Card, fieldClass, primaryButton, Stat } from "@/components/ui";
+import { BackLabel, Bar, Card, EditLabel, fieldClass, primaryButton, Stat } from "@/components/ui";
 import { cardAccent, cardLabel } from "@/lib/cards";
 import { dayLabel, mxn, payLabel, todayIso } from "@/lib/format";
 import { balanceMessage, compareBalance, debtTotal, dueLine, nextPayment, parseBankBalance } from "@/lib/plan";
@@ -55,9 +55,9 @@ function Detalle() {
   return (
     <div className="mx-auto max-w-md">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/tarjetas"))} className="py-2 font-semibold text-accent">Volver</button>
+        <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/tarjetas"))} className="inline-flex min-h-11 items-center font-semibold text-accent"><BackLabel /></button>
         <h1 className="truncate text-lg font-bold">{card.name}</h1>
-        {mine ? <Link href={`/tarjeta?id=${card.id}`} className="py-2 font-semibold text-accent">Editar</Link> : <span className="w-12" />}
+        {mine ? <Link href={`/tarjeta?id=${card.id}`} className="inline-flex min-h-11 items-center font-semibold text-accent"><EditLabel /></Link> : <span className="w-12" />}
       </div>
 
       <Card className="!p-4" style={{ borderTop: `6px solid ${cardAccent(card)}` }}>

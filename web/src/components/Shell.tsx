@@ -79,7 +79,8 @@ function Setup() {
 }
 
 // Pantallas de captura: sin barra inferior ni «Míos | Ambos».
-const FORMS = ["/gasto", "/pago", "/tarjeta", "/pagar", "/detalle", "/estado"];
+// Formularios sin barra flotante, como en Android; el detalle de tarjeta sí la conserva.
+const FORMS = ["/gasto", "/pago", "/tarjeta", "/pagar", "/estado"];
 
 const LINKS = [
   { href: "/", label: "Resumen" },

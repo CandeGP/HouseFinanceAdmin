@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
-import { Card, fieldClass, PageTitle, primaryButton } from "@/components/ui";
+import { Card, EditLabel, fieldClass, PageTitle, primaryButton } from "@/components/ui";
 import { dayLabel, mxn, todayIso } from "@/lib/format";
 import {
   ageLabel, filterFriends, friends, loanTotals, loanViews, reminderText, settlementPlan, validateLoan, validateRepayment,
@@ -186,7 +186,7 @@ function Prestamos() {
                             <span>Abono {mxn(r.amount)} · {dayLabel(r.paid_on)}</span>
                             {mine ? (
                               <span className="flex gap-3 font-semibold">
-                                <button className="py-2 text-accent" onClick={() => setForm({ kind: "repay", view, editing: r })}>Editar</button>
+                                <button className="inline-flex min-h-11 items-center text-accent" onClick={() => setForm({ kind: "repay", view, editing: r })}><EditLabel /></button>
                                 <button className={`py-2 ${danger}`} onClick={() => {
                                   if (window.confirm(`¿Borrar este abono de ${mxn(r.amount)}? Vuelve a faltar ese monto.`)) write(supabase.from("loan_repayments").delete().eq("id", r.id).select("id"));
                                 }}>Borrar</button>

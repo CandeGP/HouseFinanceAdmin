@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
-import { Card, fieldClass, primaryButton } from "@/components/ui";
+import { BackLabel, Card, EditLabel, fieldClass, primaryButton } from "@/components/ui";
 import { paidInstant, splitPayment, type Destination } from "@/lib/card";
 import { dayLabel, mxn, todayIso } from "@/lib/format";
 import type { PaymentMethod } from "@/lib/payments";
@@ -84,7 +84,7 @@ function Pagar({ cardId }: { cardId: string | null }) {
   if (!card || !status) {
     return (
       <div className="mx-auto max-w-md">
-        <button onClick={back} className="py-2 font-semibold text-accent">Volver</button>
+        <button onClick={back} className="inline-flex min-h-11 items-center font-semibold text-accent"><BackLabel /></button>
         <p className="text-muted">Esta tarjeta no tiene un corte por pagar.</p>
       </div>
     );
@@ -143,7 +143,7 @@ function Pagar({ cardId }: { cardId: string | null }) {
   return (
     <div className="mx-auto max-w-md">
       <div className="mb-4 flex items-center justify-between gap-2">
-        <button onClick={back} className="py-2 font-semibold text-accent">Volver</button>
+        <button onClick={back} className="inline-flex min-h-11 items-center font-semibold text-accent"><BackLabel /></button>
         <h1 className="truncate text-lg font-bold">Pago a {card.name}</h1>
         <span className="w-12" />
       </div>
@@ -209,11 +209,11 @@ function Pagar({ cardId }: { cardId: string | null }) {
             </span>
             {p.owner_id === uid ? (
               <span className="flex gap-3 text-sm font-semibold">
-                <button className="py-2 text-accent" onClick={() => {
+                <button className="inline-flex min-h-11 items-center text-accent" onClick={() => {
                   setEditing(p);
                   setError(null);
                   setDraft({ amountText: Number(p.amount).toFixed(2), method: p.method, notes: p.notes ?? "", date: localDay(p.paid_at), excessTo: "next_cycle" });
-                }}>Editar</button>
+                }}><EditLabel /></button>
                 <button className="py-2 text-red-600 dark:text-red-400" onClick={() => remove(p)}>Borrar</button>
               </span>
             ) : null}

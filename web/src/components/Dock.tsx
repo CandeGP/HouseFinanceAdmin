@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { arcOffsets, arcRadius, nearestIndex, type Point } from "@/lib/dockArc";
 
 // Trazos de 24×24 para los íconos de la barra (sin depender de una librería).
 const ICONS = {
@@ -22,9 +23,8 @@ const RIGHT = [
   { href: "/cuenta", label: "Cuenta", icon: ICONS.cuenta },
 ];
 
-// Lo que en Android sale al mantener el «+», en arco y con sus colores; en la web un toque abre el menú (iPhone usa esa pulsación para lo suyo).
+// Lo que en Android sale al mantener el «+»: en arco, de izquierda a derecha y con sus colores.
 const ADD = [
-  { href: "/gasto", label: "Nuevo gasto", colors: ["#8B7CFF", "#FF6FA8"], icon: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4" },
   { href: "/tarjetas", label: "Pago de tarjeta", colors: ["#3DD6D0", "#4F8CFF"], icon: ICONS.tarjetas },
   { href: "/pago", label: "Efectivo o transf.", colors: ["#FFB547", "#FF6FA8"], icon: "M3 7h18v10H3zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 10v.01M18 14v.01" },
   { href: "/gasto#ticket", label: "Escanear ticket", colors: ["#4ADE80", "#3DD6D0"], icon: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" },
@@ -32,28 +32,92 @@ const ADD = [
   { href: "/prestamos?new=split", label: "Dividir cobro", colors: ["#FF6FA8", "#8B7CFF"], icon: "M12 20v-8M12 12L6 5M12 12l6-5M6 5v4M6 5h4M18 7v-4M18 3h-4" },
 ];
 
-// Radios escalonados (simétricos) para que la etiqueta de una opción no tape a su vecina.
-const ARC_RADII: Record<number, number[]> = { 6: [165, 120, 185, 185, 120, 165], 5: [165, 120, 185, 120, 165] };
-const ARC_START = 165;
-const ARC_END = 15;
-const PLUS = "absolute left-1/2 top-0 z-10 grid size-[68px] -translate-x-1/2 -translate-y-[22px] place-items-center rounded-full border-4 border-dock text-3xl font-semibold text-on-accent shadow-btn";
+/** Cuánto hay que mantener presionado el «+» para abrir el arco (como el tiempo de pulsación larga de Android). */
+const LONG_PRESS_MS = 400;
+const PLUS = "absolute left-1/2 top-0 z-10 grid size-[68px] -translate-x-1/2 -translate-y-[22px] touch-none select-none place-items-center rounded-full border-4 border-dock text-3xl font-semibold text-on-accent shadow-btn [-webkit-touch-callout:none]";
 
-/** Posición (desde el centro del «+») de la opción [index] de [count], repartidas en arco hacia arriba. */
-function arcOffset(index: number, count: number) {
-  const angle = ((ARC_START - ((ARC_START - ARC_END) / (count - 1)) * index) * Math.PI) / 180;
-  const radius = ARC_RADII[count][index];
-  return { x: Math.round(radius * Math.cos(angle)), y: -Math.round(radius * Math.sin(angle)) };
-}
-
-/** Barra flotante inferior (solo en pantallas angostas). El «+» queda justo al centro, sobre el borde de la barra. */
+/**
+ * Barra flotante inferior (solo en pantallas angostas). El «+» queda al centro, sobre el borde de la barra:
+ * un toque registra un gasto; mantenerlo presionado abre el arco de opciones, que se puede tocar o elegir
+ * deslizando el dedo y soltando sobre una.
+ */
 export function Dock({ solo }: { solo: boolean }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
-  const cash = pathname === "/efectivo";
+  const [hover, setHover] = useState<number | null>(null);
+  const [radius, setRadius] = useState(150);
+  const plus = useRef<HTMLButtonElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pressing = useRef(false);
+  const held = useRef(false);
+  const swallowClick = useRef(false);
   const actions = ADD.filter((a) => !solo || a.label !== "Dividir cobro");
+  const offsets = arcOffsets(actions.length, radius);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  function openArc() {
+    setRadius(arcRadius(window.innerWidth));
+    setOpen(true);
+  }
+  function pointFromCenter(event: React.PointerEvent): Point {
+    const box = plus.current!.getBoundingClientRect();
+    return { x: event.clientX - (box.left + box.width / 2), y: event.clientY - (box.top + box.height / 2) };
+  }
+
+  function onPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
+    if (open) return; // con el arco abierto, el botón es la «×» y cierra con su clic
+    event.currentTarget.setPointerCapture(event.pointerId);
+    swallowClick.current = false;
+    pressing.current = true;
+    held.current = false;
+    timer.current = setTimeout(() => {
+      held.current = true;
+      navigator.vibrate?.(10);
+      openArc();
+    }, LONG_PRESS_MS);
+  }
+  function onPointerMove(event: React.PointerEvent) {
+    if (pressing.current && held.current) setHover(nearestIndex(offsets, pointFromCenter(event)));
+  }
+  function onPointerUp(event: React.PointerEvent) {
+    clearTimeout(timer.current);
+    if (!pressing.current) return;
+    pressing.current = false;
+    swallowClick.current = true; // el clic que sigue a soltar no debe cerrar lo recién abierto
+    if (!held.current) return router.push("/gasto");
+    const choice = nearestIndex(offsets, pointFromCenter(event));
+    setHover(null);
+    if (choice !== null) {
+      setOpen(false);
+      router.push(actions[choice].href);
+    }
+  }
+  function onPointerCancel() {
+    clearTimeout(timer.current);
+    pressing.current = false;
+    setHover(null);
+  }
+  function onClick(event: React.MouseEvent) {
+    if (swallowClick.current) {
+      swallowClick.current = false;
+      return;
+    }
+    if (open) setOpen(false);
+    else if (event.detail === 0) router.push("/gasto"); // teclado o lector de pantalla
+  }
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "ArrowUp" && !open) {
+      event.preventDefault();
+      openArc();
+    } else if (event.key === "Escape") setOpen(false);
+  }
+
   const tab = (item: (typeof LEFT)[number]) => {
     const active =
       pathname === item.href ||
+      (item.href === "/tarjetas" && pathname === "/detalle") ||
       (item.href === "/gastos" && (pathname === "/meses" || pathname === "/efectivo")) ||
       (item.href === "/cuenta" && pathname.startsWith("/cuenta/"));
     return (
@@ -69,36 +133,31 @@ export function Dock({ solo }: { solo: boolean }) {
 
   return (
     <>
-      {open && !cash ? <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-20 bg-[#080618]/80 md:hidden" onClick={() => setOpen(false)} /> : null}
+      {open ? <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-20 bg-[#080618]/80 md:hidden" onClick={() => setOpen(false)} /> : null}
       <nav className="fixed inset-x-[18px] bottom-[calc(env(safe-area-inset-bottom)+12px)] z-30 grid h-[72px] grid-cols-[1fr_1fr_68px_1fr_1fr] items-stretch rounded-[30px] border border-line bg-dock backdrop-blur md:hidden">
         {LEFT.map(tab)}
         <div aria-hidden />
-        {/* En Efectivo el «+» registra un pago directo. */}
-        {cash ? (
-          <Link href="/pago" aria-label="Nuevo pago" className={`${PLUS} [background:var(--accent-grad)]`}>+</Link>
-        ) : (
-          <button type="button" aria-label={open ? "Cerrar" : "Agregar"} aria-expanded={open} onClick={() => setOpen(!open)}
-            className={`${PLUS} ${open ? "bg-[#1A1442] text-white" : "[background:var(--accent-grad)]"}`}>
-            {open ? "×" : "+"}
-          </button>
-        )}
-        {open && !cash ? (
-          <div className="absolute left-1/2 top-0 size-0">
-            {actions.map((a, index) => {
-              const { x, y } = arcOffset(index, actions.length);
-              return (
-                <Link key={a.href} href={a.href} onClick={() => setOpen(false)}
-                  className="absolute z-10 flex w-[68px] flex-col items-center"
-                  style={{ transform: `translate(calc(-50% + ${x}px), calc(-100% + ${y + 12 + 29}px))` }}>
-                  <span className="mb-1 text-center text-[11px] font-bold leading-tight text-white">{a.label}</span>
-                  <span className="grid size-[58px] place-items-center rounded-full shadow-btn" style={{ background: `linear-gradient(135deg, ${a.colors[0]}, ${a.colors[1]})` }}>
-                    <svg viewBox="0 0 24 24" className="size-[26px]" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                      <path d={a.icon} />
-                    </svg>
-                  </span>
-                </Link>
-              );
-            })}
+        <button ref={plus} type="button" aria-label={open ? "Cerrar" : "Nuevo gasto. Mantén presionado para más opciones"}
+          aria-haspopup="menu" aria-expanded={open} onClick={onClick} onKeyDown={onKeyDown} onContextMenu={(e) => e.preventDefault()}
+          onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
+          className={`${PLUS} ${open ? "bg-[#1A1442] text-white" : "[background:var(--accent-grad)]"}`}>
+          {open ? "×" : "+"}
+        </button>
+        {open ? (
+          <div className="absolute left-1/2 top-3 size-0">
+            {actions.map((a, index) => (
+              <Link key={a.href} href={a.href} onClick={() => setOpen(false)}
+                className="absolute z-10 flex w-[76px] flex-col items-center"
+                style={{ left: offsets[index].x, top: offsets[index].y, transform: "translate(-50%, calc(-100% + 29px))" }}>
+                <span className={`mb-1 text-center text-xs leading-tight text-white ${hover === index ? "font-extrabold" : "font-bold"}`}>{a.label}</span>
+                <span className={`grid size-[58px] place-items-center rounded-full shadow-btn transition-transform ${hover === index ? "scale-[1.2] ring-[3px] ring-white" : ""}`}
+                  style={{ background: `linear-gradient(135deg, ${a.colors[0]}, ${a.colors[1]})` }}>
+                  <svg viewBox="0 0 24 24" className="size-[26px]" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d={a.icon} />
+                  </svg>
+                </span>
+              </Link>
+            ))}
           </div>
         ) : null}
         {RIGHT.map(tab)}

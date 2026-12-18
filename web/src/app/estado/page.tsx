@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useFinance } from "@/components/Shell";
-import { Card, fieldClass, primaryButton } from "@/components/ui";
+import { BackLabel, Card, fieldClass, primaryButton } from "@/components/ui";
 import { dayLabel, mxn } from "@/lib/format";
 import { evidencePath, MAX_EVIDENCE_BYTES } from "@/lib/payments";
 import { extractPdfText } from "@/lib/pdf";
@@ -137,7 +137,7 @@ export default function Estado() {
     reload();
   }
 
-  const back = <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/tarjetas"))} className="py-2 font-semibold text-accent">Volver</button>;
+  const back = <button onClick={() => (window.history.length > 1 ? router.back() : router.push("/tarjetas"))} className="inline-flex min-h-11 items-center font-semibold text-accent"><BackLabel /></button>;
 
   if (done) {
     return (

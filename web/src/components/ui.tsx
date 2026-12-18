@@ -3,6 +3,25 @@ import type { CSSProperties, ReactNode } from "react";
 import { cardAccent, cardLabel, type CardIdentity } from "@/lib/cards";
 import { monthLabel, mxn } from "@/lib/format";
 
+/** Trazo de 24×24 en línea (sin librería de íconos). */
+export function Glyph({ d, className = "size-5" }: { d: string; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
+  );
+}
+
+/** «← Volver»: flecha y texto, para dentro de un botón o enlace. */
+export function BackLabel({ children = "Volver" }: { children?: ReactNode }) {
+  return <span className="inline-flex items-center gap-1.5"><Glyph d="M19 12H5M11 6l-6 6 6 6" />{children}</span>;
+}
+
+/** «✎ Editar»: lápiz y texto. */
+export function EditLabel() {
+  return <span className="inline-flex items-center gap-1.5"><Glyph d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" className="size-4" />Editar</span>;
+}
+
 /** Superficie base: tarjeta blanca de 12px con sombra teñida de navy, sin borde. */
 export function Card({
   children,
@@ -62,7 +81,7 @@ export function Bar({ pct }: { pct: number }) {
 export function PageTitle({ title, subtitle, back }: { title: string; subtitle?: string; back?: { href: string; label: string } }) {
   return (
     <header className="mb-5 md:mb-8">
-      {back ? <Link href={back.href} className="mb-2 inline-block py-1 font-semibold text-accent">‹ {back.label}</Link> : null}
+      {back ? <Link href={back.href} className="mb-2 inline-flex min-h-11 items-center font-semibold text-accent"><BackLabel>{back.label}</BackLabel></Link> : null}
       <h1 className="text-[clamp(32px,7vw,100px)] font-bold leading-[0.95] tracking-[-0.05em] [word-spacing:0.08em]">{title}</h1>
       {subtitle ? <p className="mt-4 max-w-xl text-lg text-muted">{subtitle}</p> : null}
     </header>

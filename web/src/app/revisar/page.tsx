@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useFinance } from "@/components/Shell";
-import { Card, fieldClass, PageTitle, primaryButton } from "@/components/ui";
+import { Card, EditLabel, fieldClass, PageTitle, primaryButton } from "@/components/ui";
 import { dayLabel, mxn } from "@/lib/format";
 import { findDuplicates, pairKey, type DuplicateTx } from "@/lib/loans";
 import { supabase } from "@/lib/supabase";
@@ -131,7 +131,7 @@ export default function Revisar() {
               </div>
               <div className="mt-2 flex items-center justify-between text-sm font-semibold">
                 <button className={`py-2 ${danger}`} disabled={busy} onClick={() => remove(t, `¿Descartar ${t.merchant} por ${mxn(t.amount)}?`)}>Descartar</button>
-                <Link href={`/gasto?id=${t.id}`} className="py-2 text-accent">Editar</Link>
+                <Link href={`/gasto?id=${t.id}`} className="inline-flex min-h-11 items-center text-accent"><EditLabel /></Link>
                 <button className="py-2 text-accent" disabled={busy} onClick={() => approve([t])}>Aprobar</button>
               </div>
             </Card>

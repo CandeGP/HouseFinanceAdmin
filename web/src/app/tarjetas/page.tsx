@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useFinance } from "@/components/Shell";
 import { WalletStack } from "@/components/WalletStack";
-import { Bar, Card } from "@/components/ui";
+import { Bar, Card, EditLabel, Glyph } from "@/components/ui";
 import { daysUntilCut } from "@/lib/card";
 import type { Card as CardRow } from "@/lib/data";
 import { mxn, todayIso } from "@/lib/format";
@@ -49,7 +49,7 @@ function SummaryPanel({ card, debt, mine, canPay }: { card: CardRow; debt: numbe
       <div className="mt-3.5 flex gap-2.5">
         {mine && canPay ? <Link href={`/pagar?card=${card.id}`} className="flex h-11 flex-1 items-center justify-center rounded-[14px] text-[13px] font-bold text-on-accent [background:var(--accent-grad)]">Pagar</Link> : null}
         <Link href={`/detalle?card=${card.id}`} className={panelButton}>Detalle</Link>
-        {mine ? <Link href={`/tarjeta?id=${card.id}`} className={panelButton}>Editar</Link> : null}
+        {mine ? <Link href={`/tarjeta?id=${card.id}`} className={`${panelButton} gap-1.5`}><EditLabel /></Link> : null}
       </div>
     </Card>
   );
@@ -95,13 +95,15 @@ export default function Tarjetas() {
     <div className="mx-auto max-w-md">
       <header className="mb-5 flex items-center justify-between gap-3">
         <h1 className="text-[clamp(32px,7vw,48px)] font-bold leading-none tracking-[-0.05em]">Tarjetas</h1>
-        <Link href="/tarjeta" aria-label="Agregar tarjeta" className="grid size-11 place-items-center rounded-full border border-line bg-card text-2xl">+</Link>
+        <div className="flex gap-3">
+          <Link href="/estado" aria-label="Importar estado de cuenta (PDF)" title="Importar estado de cuenta (PDF)" className="grid size-11 place-items-center rounded-full border border-line bg-card text-[#3DD6D0]">
+            <Glyph d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 17v-6M9.5 13.5 12 11l2.5 2.5" className="size-6" />
+          </Link>
+          <Link href="/tarjeta" aria-label="Agregar tarjeta" className="grid size-11 place-items-center rounded-full border border-line bg-card">
+            <Glyph d="M12 5v14M5 12h14" className="size-6" />
+          </Link>
+        </div>
       </header>
-
-      <Link href="/estado" className="flex min-h-14 items-center justify-between gap-3 rounded-3xl border border-line bg-card px-5 font-semibold">
-        <span>Importar estado de cuenta (PDF)</span>
-        <span aria-hidden className="text-muted">›</span>
-      </Link>
 
       {mineCards.length === 0 && partnerCards.length === 0 ? (
         <p className="mt-6 text-muted">Sin tarjetas. Agrega tus tarjetas de crédito con el botón +.</p>

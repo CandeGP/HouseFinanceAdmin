@@ -86,9 +86,9 @@
   --shadow-btn: var(--sh-btn);
 }
 
-/* Reserva el espacio de la barra de scroll: sin esto el contenido se corre al pasar de una pantalla corta a una larga. */
+/* Barra de scroll siempre presente en escritorio: el ancho no cambia entre pantallas cortas y largas y la barra flotante (fija) queda centrada con el contenido. En el teléfono las barras son superpuestas y esto no cambia nada. */
 html {
-  scrollbar-gutter: stable;
+  overflow-y: scroll;
 }
 
 body {
