@@ -39,8 +39,6 @@ data class TransactionsUiState(
     /** Texto del buscador de comercio (solo el mes que ves, según Míos/Ambos). */
     val query: String = "",
     val history: List<String> = emptyList(),
-    /** Sube cada vez que se toca la lupa del título, para enfocar el campo. */
-    val focusTick: Int = 0,
     val loading: Boolean = true,
     val error: String? = null,
 )
@@ -94,8 +92,6 @@ class TransactionsViewModel(
         _state.update { it.copy(query = text) }
         publish()
     }
-
-    fun focusSearch() = _state.update { it.copy(focusTick = it.focusTick + 1) }
 
     /** Al salir del campo se recuerda lo buscado, solo si encontró algo: no cada letra tecleada. */
     fun rememberQuery() {

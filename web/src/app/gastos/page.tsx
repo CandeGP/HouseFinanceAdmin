@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { GastosTabs } from "@/components/Dock";
 import { ScopeToggle, useFinance } from "@/components/Shell";
 import { Bar, Card, Glyph, IconTile, MonthCard, PageTitle, Tag, fieldClass } from "@/components/ui";
@@ -20,7 +20,7 @@ type Item = Tx & { notes: string | null };
 
 const HISTORY_KEY = "search_history";
 
-// En pantallas muy angostas solo queda la lupa: exportar y compartir se ocultan.
+// En pantallas muy angostas exportar y compartir se ocultan.
 const WIDE_ONLY = "max-[379px]:hidden";
 
 // Mismo círculo turquesa de «Importar estado de cuenta» en Tarjetas.
@@ -48,7 +48,6 @@ export default function Gastos() {
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
-  const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     try { setHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")); } catch { /* historial ilegible: se empieza vacío */ }
   }, []);
@@ -160,10 +159,6 @@ export default function Gastos() {
     <div className="mx-auto max-w-2xl">
       <PageTitle title="Gastos" actions={
         <>
-          <button type="button" onClick={() => { searchRef.current?.scrollIntoView({ block: "center" }); searchRef.current?.focus(); }}
-            aria-label="Buscar" title="Buscar" className={ROUND}>
-            <Glyph d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" className="size-4" />
-          </button>
           <button type="button" onClick={exportCsv} disabled={items.length === 0} aria-label="Exportar CSV" title="Exportar CSV" className={`${ROUND} ${WIDE_ONLY} disabled:opacity-40`}>
             <Glyph d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" className="size-4" />
           </button>
@@ -192,7 +187,7 @@ export default function Gastos() {
         <button className={pill(!view.byCategory)} onClick={() => change({ byCategory: false })}>Lista</button>
         <button className={pill(view.byCategory)} onClick={() => change({ byCategory: true })}>Por categoría</button>
       </div>
-      <input ref={searchRef} className={`${fieldClass} mt-3`} type="search" aria-label="Buscar comercio" placeholder="Buscar comercio" value={query}
+      <input className={`${fieldClass} mt-3`} type="search" aria-label="Buscar comercio" placeholder="Buscar comercio" value={query}
         onChange={(e) => setQuery(e.target.value)} onFocus={() => setFocused(true)} onBlur={rememberSearch} />
       {focused && query === "" ? (
         // onMouseDown evita que el campo pierda el foco antes de registrar el toque.

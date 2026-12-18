@@ -22,8 +22,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,7 +33,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FileDownload
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -491,13 +488,11 @@ private fun shareSummaryImage(context: android.content.Context, summary: MonthSu
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SearchField(vm: TransactionsViewModel, state: TransactionsUiState) {
-    val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
-    LaunchedEffect(state.focusTick) { if (state.focusTick > 0) focus.requestFocus() }
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
         OutlinedTextField(
             value = state.query, onValueChange = vm::setQuery, label = { Text("Buscar comercio") }, singleLine = true,
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged {
+            modifier = Modifier.fillMaxWidth().onFocusChanged {
                 if (focused && !it.isFocused) vm.rememberQuery()
                 focused = it.isFocused
             },
@@ -523,7 +518,7 @@ private fun SearchField(vm: TransactionsViewModel, state: TransactionsUiState) {
 }
 
 /**
- * Lo que va a la derecha del título «Gastos» en Movimientos: buscar, exportar CSV, compartir resumen y Míos/Ambos.
+ * Lo que va a la derecha del título «Gastos» en Movimientos: exportar CSV, compartir resumen y Míos/Ambos (buscar está en el campo de la lista).
  * Vive aquí porque necesita los gastos del mes que carga el mismo [TransactionsViewModel] de la lista.
  */
 @Composable
@@ -532,8 +527,7 @@ internal fun TransactionsHeaderActions(vm: TransactionsViewModel, memberNames: M
     val context = LocalContext.current
     val hasItems = state.items.isNotEmpty()
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundAction(Icons.Outlined.Search, "Buscar", true, vm::focusSearch)
-        // En pantallas muy angostas solo queda la lupa; exportar y compartir están en la web y en pantallas más anchas.
+        // En pantallas muy angostas se ocultan exportar y compartir (quedan en pantallas más anchas y en la web).
         val wide = LocalConfiguration.current.screenWidthDp >= WIDE_ACTIONS_DP
         if (wide) RoundAction(Icons.Outlined.FileDownload, "Exportar CSV", hasItems) {
             val cardsById = state.cards.associateBy { it.id }
