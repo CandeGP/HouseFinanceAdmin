@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { cardAccent, cardLabel, type CardIdentity } from "@/lib/cards";
 import { monthLabel, mxn } from "@/lib/format";
+import { categoryVisual, GLYPH_PATHS } from "@/lib/categoryVisual";
 
 /** Trazo de 24×24 en línea (sin librería de íconos). */
 export function Glyph({ d, className = "size-5" }: { d: string; className?: string }) {
@@ -9,6 +10,16 @@ export function Glyph({ d, className = "size-5" }: { d: string; className?: stri
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d={d} />
     </svg>
+  );
+}
+
+/** Cuadro de 42 px con el ícono de la categoría sobre su color suave, igual que `IconTile` de Android. */
+export function IconTile({ category }: { category: string | null | undefined }) {
+  const { glyph, color } = categoryVisual(category);
+  return (
+    <span aria-hidden className="grid size-[42px] shrink-0 place-items-center rounded-[14px]" style={{ background: `${color}38`, color }}>
+      <Glyph d={GLYPH_PATHS[glyph]} />
+    </span>
   );
 }
 

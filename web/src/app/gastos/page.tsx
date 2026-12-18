@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { GastosTabs } from "@/components/Dock";
 import { useFinance } from "@/components/Shell";
-import { Bar, Card, MonthCard, PageTitle, Tag, fieldClass } from "@/components/ui";
+import { Bar, Card, IconTile, MonthCard, PageTitle, Tag, fieldClass } from "@/components/ui";
 import { cardLabel } from "@/lib/cards";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import type { Tx } from "@/lib/data";
@@ -12,7 +12,7 @@ import { currentMonth, dayLabel, monthLabel, mxn, shiftMonth, todayIso } from "@
 import { monthSummary, shareSummary } from "@/lib/monthSummary";
 import { supabase } from "@/lib/supabase";
 import {
-  categoryEmoji, dayTotals, filterAndSort, SORT_LABELS, spendingByCategory, type TxSort,
+  dayTotals, filterAndSort, SORT_LABELS, spendingByCategory, type TxSort,
 } from "@/lib/transactions";
 
 type Item = Tx & { notes: string | null };
@@ -109,9 +109,7 @@ export default function Gastos() {
     const detail = [card && cardLabel(card), category?.name, mine ? null : `de ${ownerName(t.owner_id) ?? "tu pareja"}`];
     const body = (
       <Card className="flex items-center gap-3 !p-3.5">
-        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-2xl bg-mist text-xl">
-          {categoryEmoji(category?.icon)}
-        </span>
+        <IconTile category={category?.name} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{t.merchant}</span>
           <span className="block truncate text-xs text-muted">{detail.filter(Boolean).join(" · ")}</span>

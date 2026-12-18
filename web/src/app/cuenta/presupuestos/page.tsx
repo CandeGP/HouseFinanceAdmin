@@ -6,7 +6,7 @@ import { Card, PageTitle, fieldClass, primaryButton } from "@/components/ui";
 import { mxn, todayIso } from "@/lib/format";
 import { budgetLevel, sortBudgetRows } from "@/lib/reports";
 import { supabase } from "@/lib/supabase";
-import { categoryEmoji, parseAmount } from "@/lib/transactions";
+import { parseAmount } from "@/lib/transactions";
 
 /** Fila de la función SQL category_month_spend: lo gastado es solo de quien consulta. */
 interface Spend { category_id: string; spent: number; household_spent: number; budget: number | null }
@@ -65,7 +65,7 @@ export default function Presupuestos() {
             <Card key={row.id} className="!p-4">
               <button type="button" aria-expanded={open} className="w-full text-left"
                 onClick={() => { setEditing(open ? null : row.id); setText(row.budget?.toString() ?? ""); setError(null); }}>
-                <span className="font-semibold">{categoryEmoji(row.icon)} {row.name}</span>
+                <span className="font-semibold">{row.name}</span>
                 <span className="block text-sm text-muted">
                   Este mes: {mxn(row.spent)}
                   {row.budget === null ? " · sin presupuesto" : ` de ${mxn(row.budget)} (${Math.round((row.spent / row.budget) * 100)}%)`}
