@@ -37,6 +37,10 @@ corte y cuánto hay que pagar. App Android + dashboard web + backend en Supabase
 
 ![Gastos](docs/screenshots/web-gastos.png)
 
+| Nuevo gasto | Detalle de tarjeta | A meses |
+|---|---|---|
+| <img src="docs/screenshots/web-nuevo-gasto.png" width="280"> | <img src="docs/screenshots/web-detalle-tarjeta.png" width="280"> | <img src="docs/screenshots/web-meses.png" width="280"> |
+
 ## Qué hace
 
 - **Cuentas de pareja** con código de invitación. Cada quien edita solo lo suyo; la vista "Ambos" es de lectura.
@@ -198,8 +202,8 @@ Authentication si no quieres confirmar correos.
 
 - **Android**: más de 440 pruebas unitarias (parsers de cobros y estados, OCR, alertas, ciclos, conciliación,
   quincenas, préstamos, amigos, dividir cobro, respuestas del login, reportes).
-- **Web**: `cd web && npm run typecheck && npm test && npm run build` (63 pruebas: ciclos, quincenas, login,
-  alertas, metas, resumen, cola sin conexión, instalación).
+- **Web**: `cd web && npm run typecheck && npm test && npm run build` (72 pruebas: ciclos, quincenas, login,
+  alertas, metas, resumen, cola sin conexión, instalación, menú del +, calendario, íconos de categoría).
 - **Base de datos**: pgTAP por archivo en `supabase/tests/database/` (incluye el rate limit del login:
   12 intentos pasan, el 13 se rechaza, recarga parcial y claves por IP independientes).
   Los archivos usan correos de prueba fijos: si tu base local ya tiene ese usuario, corre uno por uno.
