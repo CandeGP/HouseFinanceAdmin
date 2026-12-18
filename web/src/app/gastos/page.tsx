@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CollapsibleHeader } from "@/components/CollapsibleHeader";
 import { GastosTabs } from "@/components/Dock";
 import { ScopeToggle, useFinance } from "@/components/Shell";
 import { Bar, Card, Glyph, IconTile, MonthCard, PageTitle, Tag, fieldClass } from "@/components/ui";
@@ -157,6 +158,9 @@ export default function Gastos() {
 
   return (
     <div className="mx-auto max-w-2xl">
+      <CollapsibleHeader
+        top={
+          <>
       <PageTitle title="Gastos" actions={
         <>
           <button type="button" onClick={exportCsv} disabled={items.length === 0} aria-label="Exportar CSV" title="Exportar CSV" className={`${ROUND} ${WIDE_ONLY} disabled:opacity-40`}>
@@ -169,7 +173,6 @@ export default function Gastos() {
         </>
       } />
       <GastosTabs />
-
       <div className="grid grid-cols-2 gap-2">
         <select className={fieldClass} aria-label="Tarjeta" value={cardId ?? ""} onChange={(e) => change({ cardId: e.target.value || null })}>
           <option value="">Todas</option>
@@ -179,14 +182,16 @@ export default function Gastos() {
           {Object.entries(SORT_LABELS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select>
       </div>
-
-      <MonthCard month={view.month} total={total} hint={`${items.length} movimientos`}
-        onShift={(delta) => change({ month: shiftMonth(view.month, delta) })} />
-
       <div className="mt-3 flex gap-2">
         <button className={pill(!view.byCategory)} onClick={() => change({ byCategory: false })}>Lista</button>
         <button className={pill(view.byCategory)} onClick={() => change({ byCategory: true })}>Por categoría</button>
       </div>
+          </>
+        }
+        pinned={
+          <>
+      <MonthCard month={view.month} total={total} hint={`${items.length} movimientos`}
+        onShift={(delta) => change({ month: shiftMonth(view.month, delta) })} />
       <input className={`${fieldClass} mt-3`} type="search" aria-label="Buscar comercio" placeholder="Buscar comercio" value={query}
         onChange={(e) => setQuery(e.target.value)} onFocus={() => setFocused(true)} onBlur={rememberSearch} />
       {focused && query === "" ? (
@@ -207,6 +212,9 @@ export default function Gastos() {
           ))}
         </div>
       ) : null}
+          </>
+        }
+      />
 
       <div className="mt-3 flex flex-col gap-2">
         {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
