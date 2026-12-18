@@ -14,13 +14,15 @@ const show = (iso: string) => longDate.format(new Date(`${iso}T00:00:00Z`)).repl
  * [min] y [max] son fechas AAAA-MM-DD inclusivas; los días fuera de rango no se pueden elegir.
  * Con [value] vacío muestra [empty] (p. ej. una meta sin fecha todavía).
  */
-export function DatePickerField({ value, onChange, min, max, label = "Fecha", empty = "Elegir" }: {
+export function DatePickerField({ value, onChange, min, max, label = "Fecha", empty = "Elegir", bare = false }: {
   value: string;
   onChange: (iso: string) => void;
   min?: string;
   max?: string;
   label?: string;
   empty?: string;
+  /** Sin borde ni fondo propios, para ir dentro de un grupo de filas. */
+  bare?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value || todayIso());
@@ -55,7 +57,7 @@ export function DatePickerField({ value, onChange, min, max, label = "Fecha", em
   return (
     <>
       <button type="button" aria-label={`${label}: ${shown}`} onClick={openPicker}
-        className="flex h-[52px] w-full items-center justify-between rounded-2xl border border-line bg-card px-4 text-left">
+        className={`flex h-[52px] w-full items-center justify-between px-4 text-left ${bare ? "" : "rounded-2xl border border-line bg-card"}`}>
         <span className="font-semibold">{label}</span>
         <span className="text-muted">{shown}</span>
       </button>

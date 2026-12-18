@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
-import { Card, fieldClass, primaryButton } from "@/components/ui";
+import { Glyph, fieldClass, primaryButton } from "@/components/ui";
 import { DatePickerField } from "@/components/DatePickerField";
+import { inkFor } from "@/lib/card";
 import { cardAccent, cardLabel } from "@/lib/cards";
 import { todayIso } from "@/lib/format";
 import { queueExpense } from "@/lib/offline";
@@ -62,12 +63,15 @@ function Gasto({ id }: { id: string | null }) {
   const [readOnly, setReadOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [allCategories, setAllCategories] = useState(false);
-  const [allCards, setAllCards] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
   const [photo, setPhoto] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [saved, setSaved] = useState<{ path: string; url: string | null } | null>(null);
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo); }, [photo]);
+  // «Escanear ticket» del menú del «+» llega con #ticket: se ofrece de entrada cámara o galería.
+  useEffect(() => { if (!id && window.location.hash === "#ticket") setSheet(true); }, [id]);
 
   useEffect(() => {
     if (!id) return;
@@ -184,81 +188,105 @@ function Gasto({ id }: { id: string | null }) {
   const shownCategories = allCategories
     ? finance.categories
     : finance.categories.filter((c) => topCategories.includes(c.id) || c.id === draft.categoryId);
-  const shownCards = allCards ? cards : cards.filter((c) => topCards.includes(c.id) || c.id === draft.cardId);
+  // Todas las tarjetas en un carrusel, con las más usadas primero.
+  const orderedCards = [...cards].sort((a, b) => {
+    const rank = (id: string) => (topCards.includes(id) ? topCards.indexOf(id) : topCards.length);
+    return rank(a.id) - rank(b.id);
+  });
   const problem = (field: DraftField) =>
     errors[field] ? <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors[field]}</p> : null;
+  const pickPhoto = (picked: File | null) => {
+    setFile(picked);
+    setPhoto(picked ? URL.createObjectURL(picked) : null);
+    setSheet(false);
+  };
+  const pill = (on: boolean) => `inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${on ? "border-2 border-accent bg-card" : "border-line bg-card"}`;
+  const hasPhoto = Boolean(photo || saved?.url);
 
   return (
     <form onSubmit={save} noValidate className="mx-auto max-w-md">
-      <div className="mb-4 flex items-center justify-between">
-        <button type="button" onClick={() => (window.history.length > 1 ? router.back() : router.push("/gastos"))} className="py-2 font-semibold text-accent">Cancelar</button>
+      <div className="mb-2 grid grid-cols-[1fr_auto_1fr] items-center">
+        <button type="button" onClick={() => (window.history.length > 1 ? router.back() : router.push("/gastos"))} className="min-h-11 justify-self-start font-semibold text-accent">Cancelar</button>
         <h1 className="text-lg font-bold">{id ? "Editar gasto" : "Nuevo gasto"}</h1>
-        <span className="w-16" />
+        {readOnly ? <span /> : (
+          <button type="button" aria-label="Foto del ticket" onClick={() => setSheet(true)} className="grid size-11 place-items-center justify-self-end text-[#3DD6D0]">
+            <Glyph d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" className="size-7" />
+          </button>
+        )}
       </div>
       {message ? <p className="mb-3 text-sm text-red-600 dark:text-red-400">{message}</p> : null}
 
       <fieldset disabled={readOnly || busy} className="min-w-0">
-        <Card className="text-center">
+        <div className="mt-4 text-center">
           <label className="text-sm text-muted" htmlFor="amount">Monto</label>
-          <div className="flex items-center justify-center gap-1 text-4xl font-bold">
-            <span className="text-muted">$</span>
-            <input id="amount" inputMode="decimal" autoComplete="off" placeholder="0.00" value={draft.amountText}
-              onChange={(e) => set({ amountText: e.target.value })} className="max-w-full bg-transparent text-center outline-none"
-              style={{ width: `${Math.max(4, draft.amountText.length) + 0.5}ch` }} />
+          <div className="mt-2 flex items-end justify-center gap-3">
+            <span className="pb-1 text-5xl font-semibold text-muted">$</span>
+            <div>
+              <input id="amount" inputMode="decimal" autoComplete="off" placeholder="0.00" value={draft.amountText}
+                onChange={(e) => set({ amountText: e.target.value })} className="max-w-full bg-transparent text-center text-6xl font-bold tracking-[-0.04em] outline-none placeholder:text-muted/50"
+                style={{ width: `${Math.max(4, draft.amountText.length) + 0.5}ch` }} />
+              <span aria-hidden className="mt-1 block h-[3px] rounded-full [background:var(--accent-grad)]" />
+            </div>
           </div>
           {problem("amount")}
-        </Card>
+        </div>
 
-        <p className={label}>CONCEPTO</p>
-        <input className={fieldClass} aria-label="Comercio" placeholder="Comercio" value={draft.merchant}
-          onChange={(e) => setMerchant(e.target.value)} />
+        <div className="mt-6 divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
+          <label className="flex h-[52px] items-center justify-between gap-3 px-4">
+            <span className="font-semibold">Concepto</span>
+            <input className="min-w-0 flex-1 bg-transparent text-right outline-none placeholder:text-muted" aria-label="Comercio" placeholder="Comercio"
+              value={draft.merchant} onChange={(e) => setMerchant(e.target.value)} />
+          </label>
+          <DatePickerField bare value={draft.date} max={todayIso()} onChange={(date) => set({ date })} />
+        </div>
         {problem("merchant")}
+        {problem("date")}
         {note ? <p className="mt-1 text-sm text-muted">{note}</p> : null}
 
-        <p className={label}>FECHA</p>
-        <DatePickerField value={draft.date} max={todayIso()} onChange={(date) => set({ date })} />
-        {problem("date")}
-
         <p className={label}>CATEGORÍA</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex flex-wrap gap-2">
           {shownCategories.map((c) => (
             <button type="button" key={c.id} aria-pressed={draft.categoryId === c.id}
-              onClick={() => set({ categoryId: draft.categoryId === c.id ? null : c.id })} className={chip(draft.categoryId === c.id)}>
-              <span aria-hidden className="block text-xl">{categoryEmoji(c.icon)}</span>
-              {c.name}
+              onClick={() => set({ categoryId: draft.categoryId === c.id ? null : c.id })} className={pill(draft.categoryId === c.id)}>
+              <span aria-hidden>{categoryEmoji(c.icon)}</span>{c.name}
             </button>
           ))}
+          {finance.categories.length > shownCategories.length ? (
+            <button type="button" onClick={() => setAllCategories(true)} className={pill(false)}>Ver todas</button>
+          ) : null}
         </div>
-        {finance.categories.length > shownCategories.length ? (
-          <button type="button" onClick={() => setAllCategories(true)} className="mt-2 py-1 text-sm font-semibold text-accent">Ver todas</button>
-        ) : null}
 
         <p className={label}>PAGAR CON</p>
         {cards.length === 0 ? <p className="text-sm text-muted">Aún no tienes tarjetas. <Link href="/tarjeta" className="font-semibold text-accent">Agregar una</Link></p> : null}
-        <div className="grid grid-cols-2 gap-2">
-          {shownCards.map((c) => (
-            <button type="button" key={c.id} aria-pressed={draft.cardId === c.id} disabled={c.frozen && draft.cardId !== c.id}
-              onClick={() => set({ cardId: c.id })} className={`${chip(draft.cardId === c.id)} text-left disabled:opacity-40`}>
-              <span aria-hidden className="mb-1 block h-1.5 w-8 rounded-full" style={{ background: cardAccent(c) }} />
-              {cardLabel(c)}
-              {c.frozen ? " · congelada" : ""}
-            </button>
-          ))}
+        <div className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+          {orderedCards.map((c) => {
+            const base = cardAccent(c);
+            const on = draft.cardId === c.id;
+            return (
+              <button type="button" key={c.id} aria-pressed={on} aria-label={`${cardLabel(c)}${c.frozen ? ", congelada" : ""}`} disabled={c.frozen && !on}
+                onClick={() => set({ cardId: c.id })}
+                className={`flex h-[92px] w-[132px] shrink-0 flex-col justify-between rounded-[20px] p-3.5 text-left disabled:opacity-40 ${on ? "ring-[3px] ring-white" : ""}`}
+                style={{ color: inkFor(base), background: `linear-gradient(135deg, color-mix(in srgb, ${base} 82%, white), color-mix(in srgb, ${base} 82%, black))` }}>
+                <span className="truncate text-sm font-bold">{c.name}</span>
+                <span className="text-sm font-semibold">{c.frozen ? "Congelada" : `•• ${c.last4}`}</span>
+              </button>
+            );
+          })}
         </div>
-        {cards.length > shownCards.length ? (
-          <button type="button" onClick={() => setAllCards(true)} className="mt-2 py-1 text-sm font-semibold text-accent">
-            +{cards.length - shownCards.length} tarjetas
-          </button>
-        ) : null}
         {problem("card")}
 
         <p className={label}>FORMA DE PAGO</p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-wrap gap-2">
           {(["contado", "msi"] as const).map((mode) => (
-            <button type="button" key={mode} aria-pressed={draft.mode === mode} onClick={() => set({ mode })} className={chip(draft.mode === mode)}>
-              {mode === "contado" ? "Contado" : "A meses"}
+            <button type="button" key={mode} aria-pressed={draft.mode === mode} onClick={() => set({ mode })} className={pill(draft.mode === mode)}>
+              {mode === "contado" ? "De contado" : "Meses sin intereses"}
             </button>
           ))}
+          {!noteOpen && !draft.notes ? (
+            <button type="button" onClick={() => setNoteOpen(true)} className={pill(false)}>
+              <Glyph d="M12 5v14M5 12h14" className="size-4" />Agregar nota
+            </button>
+          ) : null}
         </div>
         {draft.mode === "msi" ? (
           <>
@@ -272,28 +300,20 @@ function Gasto({ id }: { id: string | null }) {
             {problem("installmentNumber")}
           </>
         ) : null}
+        {noteOpen || draft.notes ? (
+          <textarea className={`${fieldClass} mt-3`} rows={2} aria-label="Notas" placeholder="Nota (opcional)" autoFocus={noteOpen && !draft.notes}
+            value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
+        ) : null}
 
-        <p className={label}>NOTAS (OPCIONAL)</p>
-        <textarea className={fieldClass} rows={2} aria-label="Notas" value={draft.notes} onChange={(e) => set({ notes: e.target.value })} />
-
-        <p id="ticket" className={label}>FOTO DEL TICKET</p>
-        {readOnly ? null : (
-          <>
-            {/* Sin «capture»: así iPhone ofrece cámara, fototeca o archivos. */}
-            <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Foto del ticket" className="w-full text-sm text-muted"
-              onChange={(e) => {
-                const picked = e.target.files?.[0] ?? null;
-                setFile(picked);
-                setPhoto(picked ? URL.createObjectURL(picked) : null);
-              }} />
-            <p className="mt-1 text-sm text-muted">Se guarda con el gasto y la ven los dos en el hogar.</p>
-          </>
-        )}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {photo ? <img src={photo} alt="Ticket" className="mt-2 max-h-96 w-full rounded-2xl object-contain" /> : null}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {!photo && saved?.url ? <img src={saved.url} alt="Ticket guardado" className="mt-2 max-h-96 w-full rounded-2xl object-contain" /> : null}
-        {!photo && !saved && readOnly ? <p className="text-sm text-muted">Sin foto.</p> : null}
+        {hasPhoto ? (
+          <div className="mt-5 flex items-center gap-3 rounded-3xl border border-line bg-card p-3">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={photo ?? saved?.url ?? ""} alt="Ticket" className="size-16 rounded-2xl object-cover" />
+            <span className="flex-1 text-sm"><span className="block font-semibold">Foto del ticket</span><span className="text-muted">La ven los dos en el hogar</span></span>
+            {readOnly ? null : <button type="button" className="min-h-11 px-2 text-sm font-semibold text-accent" onClick={() => setSheet(true)}>Cambiar</button>}
+            {photo ? <button type="button" className="min-h-11 px-2 text-sm font-semibold text-red-600 dark:text-red-400" onClick={() => pickPhoto(null)}>Quitar</button> : null}
+          </div>
+        ) : readOnly ? <p className="mt-5 text-sm text-muted">Sin foto.</p> : null}
 
         {readOnly ? null : (
           <button type="submit" className={`${primaryButton} mt-6 w-full`}>{busy ? "Guardando…" : "Guardar gasto"}</button>
@@ -302,6 +322,26 @@ function Gasto({ id }: { id: string | null }) {
           <button type="button" onClick={remove} className="mt-3 w-full py-3 font-semibold text-red-600 dark:text-red-400">Eliminar gasto</button>
         ) : null}
       </fieldset>
+
+      {sheet ? (
+        <div className="fixed inset-0 z-50 flex items-end bg-black/60" onClick={() => setSheet(false)}>
+          <div role="dialog" aria-modal="true" aria-label="Foto del ticket" onClick={(e) => e.stopPropagation()}
+            className="w-full rounded-t-[28px] border border-line bg-card-solid p-5 pb-8">
+            <p className="mb-3 text-lg font-bold">Foto del ticket</p>
+            <label className="flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl px-2 py-2">
+              <span className="grid size-11 place-items-center rounded-full bg-mist text-[#3DD6D0]"><Glyph d="M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" className="size-6" /></span>
+              <span><span className="block font-semibold">Tomar foto ahora</span><span className="text-sm text-muted">Abre la cámara</span></span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" onChange={(e) => pickPhoto(e.target.files?.[0] ?? null)} />
+            </label>
+            <label className="flex min-h-14 cursor-pointer items-center gap-4 rounded-2xl px-2 py-2">
+              <span className="grid size-11 place-items-center rounded-full bg-mist text-accent"><Glyph d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9h.01" className="size-6" /></span>
+              <span><span className="block font-semibold">Elegir de la galería</span><span className="text-sm text-muted">Ticket, voucher o captura</span></span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => pickPhoto(e.target.files?.[0] ?? null)} />
+            </label>
+            <button type="button" className="mt-2 min-h-11 w-full font-semibold text-accent" onClick={() => setSheet(false)}>Cancelar</button>
+          </div>
+        </div>
+      ) : null}
     </form>
   );
 }

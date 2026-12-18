@@ -9,22 +9,10 @@ const PEEK_HEIGHT = 56;
 
 const BRAND_NAME: Record<string, string> = { amex: "AMEX", visa: "VISA" };
 
-/** La tarjeta con su color: nombre con inicial y últimos 4; la de al frente se ve completa (chip, número y banco). */
-function CardFace({ card, front, offset, order, onSelect }: { card: Card; front: boolean; offset: number; order: number; onSelect: () => void }) {
-  const base = cardAccent(card);
-  const ink = inkFor(base);
+/** Lo que se dibuja dentro de la tarjeta: la de al frente se ve completa (chip, número y banco). */
+function FaceContent({ card, front, ink }: { card: CardFaceData; front: boolean; ink: string }) {
   return (
-    <button
-      type="button"
-      aria-label={`Ver ${card.name}`}
-      aria-pressed={front}
-      onClick={onSelect}
-      className={`absolute inset-x-0 flex flex-col overflow-hidden rounded-[26px] px-[22px] text-left transition-[top] duration-300 ${front ? "py-[18px] shadow-[0_10px_24px_rgba(0,0,0,0.35)]" : "py-4 shadow-[0_4px_10px_rgba(0,0,0,0.25)]"}`}
-      style={{
-        top: offset, height: FACE_HEIGHT, zIndex: order, color: ink,
-        background: `linear-gradient(135deg, color-mix(in srgb, ${base} 82%, white), color-mix(in srgb, ${base} 82%, black))`,
-      }}
-    >
+    <>
       {front ? <span aria-hidden className="absolute -right-14 -top-[70px] size-[220px] rounded-full bg-white/15" /> : null}
       <span className="relative flex w-full items-center gap-2.5">
         <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full text-xs font-extrabold" style={{ background: `${ink}2e` }}>
@@ -45,6 +33,42 @@ function CardFace({ card, front, offset, order, onSelect }: { card: Card; front:
           </span>
         </>
       ) : null}
+    </>
+  );
+}
+
+/** Los datos mínimos para dibujar una tarjeta (también sirve para la vista previa al editarla). */
+export type CardFaceData = Pick<Card, "id" | "name" | "bank" | "last4" | "color" | "brand" | "kind" | "frozen">;
+
+const faceBackground = (base: string) =>
+  `linear-gradient(135deg, color-mix(in srgb, ${base} 82%, white), color-mix(in srgb, ${base} 82%, black))`;
+
+/** La tarjeta completa, sola: para el detalle y la vista previa del formulario. */
+export function CardVisual({ card }: { card: CardFaceData }) {
+  const base = cardAccent(card);
+  const ink = inkFor(base);
+  return (
+    <div className="relative flex flex-col overflow-hidden rounded-[26px] px-[22px] py-[18px] shadow-[0_10px_24px_rgba(0,0,0,0.35)]"
+      style={{ height: FACE_HEIGHT, color: ink, background: faceBackground(base) }}>
+      <FaceContent card={card} front ink={ink} />
+    </div>
+  );
+}
+
+/** La tarjeta con su color dentro de la cartera. */
+function CardFace({ card, front, offset, order, onSelect }: { card: Card; front: boolean; offset: number; order: number; onSelect: () => void }) {
+  const base = cardAccent(card);
+  const ink = inkFor(base);
+  return (
+    <button
+      type="button"
+      aria-label={`Ver ${card.name}`}
+      aria-pressed={front}
+      onClick={onSelect}
+      className={`absolute inset-x-0 flex flex-col overflow-hidden rounded-[26px] px-[22px] text-left transition-[top] duration-300 ${front ? "py-[18px] shadow-[0_10px_24px_rgba(0,0,0,0.35)]" : "py-4 shadow-[0_4px_10px_rgba(0,0,0,0.25)]"}`}
+      style={{ top: offset, height: FACE_HEIGHT, zIndex: order, color: ink, background: faceBackground(base) }}
+    >
+      <FaceContent card={card} front={front} ink={ink} />
     </button>
   );
 }
