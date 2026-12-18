@@ -91,9 +91,10 @@ corte y cuánto hay que pagar. App Android + dashboard web + backend en Supabase
 - **"Puedes gastar hoy"** (app y web): tu ingreso mensual (opcional, solo lo ves tú) menos lo gastado, los
   cargos fijos y lo que apartas para tus metas, entre los días que faltan del mes.
 - **Exportar a CSV** (app y web): los gastos del mes tal como los ves (filtros incluidos), listos para Excel.
-- **Solo en la web por ahora**: resumen del mes como imagen para compartir, foto del ticket en cada gasto y
-  modo sin conexión (ves lo último que cargó y los
-  gastos nuevos esperan en cola hasta que vuelve la red).
+- **Resumen del mes como imagen, foto del ticket y gastos sin conexión** (web y Android, en el código de la
+  próxima versión de la app): el resumen se comparte desde Movimientos; al escanear un ticket la foto queda
+  adjunta al gasto; un gasto creado sin red se guarda en el teléfono (con su id, así que nunca se duplica) y se
+  envía al abrir la app con conexión. En la web además ves lo último que cargó.
 - **Login con límite de intentos** (web y Android): ver "Seguridad" más abajo.
 - **Actualizaciones dentro de la app**: al abrirla avisa si hay versión nueva (`latest.json` en el bucket
   público), la descarga, verifica su SHA-256 y abre el instalador de Android. También en Cuenta →
@@ -214,8 +215,14 @@ Publicado: app Android 1.23.0 (con "Puedes gastar hoy" y CSV; desde la 1.22.0 in
 préstamo cuando recibes una transferencia de quien te debe; los patrones de esa detección son genéricos y
 faltan notificaciones reales de bancos para afinarlos) y la web/PWA con las funciones de arriba.
 
+En el código y aún sin publicar como APK: foto del ticket, resumen compartible y gastos sin conexión en Android
+(la versión 1.23.0 publicada no los trae). La web ya trae el rediseño de Nuevo gasto, selector de fecha, tarjeta
+visual, Detalle con pestañas, Editar tarjeta y gráfica de A meses.
+
 Pendiente:
-- Llevar a Android lo que hoy es solo web: foto del ticket, resumen compartible y modo sin conexión.
+- Publicar la próxima versión de Android y mostrar en la app cuántos gastos esperan red.
+- Capturas de la app Android con datos de demostración (hace falta un proyecto de Supabase de demostración).
+- Modos de cuenta Familia / Solo / Solo y amigos: ver [docs/modos-de-cuenta.md](docs/modos-de-cuenta.md).
 - Probar la PWA en un iPhone real (instalación, Face ID, compartir) y después añadir notificaciones Web Push.
 - Respaldos automáticos de la base (pausado).
 - Las pruebas pgTAP de metas y de `evidence_path` no existen todavía; las migraciones ya están en producción.
