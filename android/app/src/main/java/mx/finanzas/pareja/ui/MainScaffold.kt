@@ -384,7 +384,7 @@ fun MainScaffold(
                     GoalsScreen(vm = vm, userId = userId, today = today(), onBack = { nav.popBackStack() })
                 }
                 composable("search") {
-                    val vm: SearchViewModel = viewModel(factory = viewModelFactory { SearchViewModel(repo) })
+                    val vm: SearchViewModel = viewModel(factory = viewModelFactory { SearchViewModel(repo, userId, today(), app.searchHistory) })
                     SearchScreen(
                         vm = vm, userId = userId, memberNames = names,
                         onEdit = { id -> nav.navigate("tx_form?id=$id") },

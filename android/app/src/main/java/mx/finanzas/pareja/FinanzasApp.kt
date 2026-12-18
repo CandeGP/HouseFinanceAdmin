@@ -8,6 +8,7 @@ import mx.finanzas.pareja.capture.UnparsedLogStore
 import mx.finanzas.pareja.data.FinanceRepository
 import mx.finanzas.pareja.data.SupabaseFinanceRepository
 import mx.finanzas.pareja.data.createSupabase
+import mx.finanzas.pareja.ui.search.SearchHistoryStore
 import mx.finanzas.pareja.update.UpdateController
 
 class FinanzasApp : Application() {
@@ -23,6 +24,8 @@ class FinanzasApp : Application() {
     val captureStore: PendingCaptureStore by lazy { PendingCaptureStore(this) }
 
     val offlineExpenses: OfflineExpenseStore by lazy { OfflineExpenseStore(this) }
+
+    val searchHistory: SearchHistoryStore by lazy { SearchHistoryStore(this) }
 
     val unparsedLog: UnparsedLogStore by lazy { UnparsedLogStore(this) }
 

@@ -60,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -424,6 +425,7 @@ private fun shareCsv(context: android.content.Context, year: Int, month: Int, cs
 }
 
 
+private const val WIDE_ACTIONS_DP = 380
 private const val SUMMARY_WIDTH = 1080
 private const val SUMMARY_ROW = 96
 private const val SUMMARY_MARGIN = 72f
@@ -487,7 +489,9 @@ internal fun TransactionsHeaderActions(vm: TransactionsViewModel, memberNames: M
     val hasItems = state.items.isNotEmpty()
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundAction(Icons.Outlined.Search, "Buscar en todos los meses", true, onSearch)
-        RoundAction(Icons.Outlined.FileDownload, "Exportar CSV", hasItems) {
+        // En pantallas muy angostas solo queda la lupa; exportar y compartir están en la web y en pantallas más anchas.
+        val wide = LocalConfiguration.current.screenWidthDp >= WIDE_ACTIONS_DP
+        if (wide) RoundAction(Icons.Outlined.FileDownload, "Exportar CSV", hasItems) {
             val cardsById = state.cards.associateBy { it.id }
             val categoryNames = state.categories.associate { it.id to it.name }
             shareCsv(context, state.year, state.month, transactionsCsv(
@@ -497,7 +501,7 @@ internal fun TransactionsHeaderActions(vm: TransactionsViewModel, memberNames: M
                 ownerName = { memberNames[it] },
             ))
         }
-        RoundAction(Icons.Outlined.Share, "Compartir resumen", hasItems) {
+        if (wide) RoundAction(Icons.Outlined.Share, "Compartir resumen", hasItems) {
             shareSummaryImage(context, monthSummary(formatMonthEs(state.year, state.month), state.items, state.categories))
         }
         if (!LocalSolo.current) ScopeToggle(state.scope, vm::setScope)
