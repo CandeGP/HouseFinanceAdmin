@@ -4,11 +4,14 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { userMessage, validateAccount } from "@/lib/auth";
 import { signInThroughRateLimit } from "@/lib/login";
 import { supabase } from "@/lib/supabase";
+import { GoogleButton } from "./GoogleButton";
 import { fieldClass, primaryButton } from "./ui";
 
 /** CÃ³digo validado antes de crear la cuenta; el alta del hogar lo recupera si hubo que confirmar el correo. */
 export const INVITE_KEY = "invite_code";
 const WELCOME_KEY = "welcome_seen";
+// Con client id se usa el botón de Google (muestra el nombre de la app); sin él, el flujo por redirección.
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
 export function Centered({ children }: { children: ReactNode }) {
   return <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-6">{children}</main>;
@@ -160,7 +163,9 @@ function AccountForm() {
           {busy ? "Un momentoâ€¦" : needsCode ? "Validar cÃ³digo" : mode === "signIn" ? "Iniciar sesiÃ³n" : mode === "signUp" ? "Crear cuenta" : "Crear cuenta y unirme"}
         </button>
       </form>
-      {process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "true" && !needsCode ? (
+      {process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "true" && !needsCode && GOOGLE_CLIENT_ID ? (
+        <GoogleButton clientId={GOOGLE_CLIENT_ID} onError={setError} />
+      ) : process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "true" && !needsCode ? (
         <button onClick={google} className="rounded-full border border-line bg-card px-4 py-3 font-semibold shadow-btn">
           Continuar con Google
         </button>
