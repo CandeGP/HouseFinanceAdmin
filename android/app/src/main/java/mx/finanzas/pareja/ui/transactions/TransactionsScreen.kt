@@ -115,6 +115,7 @@ import mx.finanzas.pareja.ui.components.Amount
 import mx.finanzas.pareja.ui.components.EmptyState
 import mx.finanzas.pareja.ui.components.ErrorText
 import mx.finanzas.pareja.ui.components.GlassCard
+import mx.finanzas.pareja.ui.components.PillTabs
 import mx.finanzas.pareja.ui.components.MonthSummaryCard
 import mx.finanzas.pareja.ui.components.ScopeToggle
 import mx.finanzas.pareja.ui.components.UsageBar
@@ -123,14 +124,18 @@ import mx.finanzas.pareja.ui.dashboard.Scope
 private val VIEWS = listOf("Lista", "Por categoría")
 private const val FEW_ITEMS = 3
 
-/** Cuánto del encabezado está escondido: 0 = completo, -max = fuera. Sigue al dedo píxel a píxel y nunca se pasa de sus límites. */
+/**
+ * Cuánto del encabezado está escondido: 0 = completo, -(alto de las dos zonas) = fuera. La zona de arriba se esconde
+ * primero y la de abajo después; al subir, al revés. Sigue al dedo píxel a píxel y nunca se pasa de sus límites.
+ */
 @Stable
 private class HeaderCollapse {
     var offset by mutableFloatStateOf(0f)
-    var max = 0f
+    var firstHeight = 0f
+    var secondHeight = 0f
     val connection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            val next = (offset + available.y).coerceIn(-max, 0f)
+            val next = (offset + available.y).coerceIn(-(firstHeight + secondHeight), 0f)
             val used = next - offset
             offset = next
             return Offset(0f, used)
@@ -138,11 +143,17 @@ private class HeaderCollapse {
     }
 }
 
-/** Mide el contenido completo pero solo ocupa lo que no está escondido. */
-private fun Modifier.collapsible(collapse: HeaderCollapse) = this.clipToBounds().layout { measurable, constraints ->
+/** Mide el contenido completo pero solo ocupa lo que no está escondido. [second] = la zona que se esconde después. */
+private fun Modifier.collapsible(collapse: HeaderCollapse, second: Boolean = false) = this.clipToBounds().layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(maxHeight = Constraints.Infinity))
-    collapse.max = placeable.height.toFloat()
-    val shift = collapse.offset.coerceIn(-collapse.max, 0f)
+    val height = placeable.height.toFloat()
+    val shift = if (second) {
+        collapse.secondHeight = height
+        (collapse.offset + collapse.firstHeight).coerceIn(-height, 0f)
+    } else {
+        collapse.firstHeight = height
+        collapse.offset.coerceIn(-height, 0f)
+    }
     layout(placeable.width, (placeable.height + shift).roundToInt().coerceAtLeast(0)) {
         placeable.placeRelative(0, shift.roundToInt())
     }
@@ -155,7 +166,8 @@ fun TransactionsScreen(
     memberNames: Map<String, String>,
     refreshKey: Int,
     onEdit: (String) -> Unit,
-    header: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+    tabs: @Composable () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(refreshKey) { if (refreshKey > 0) vm.load() }
@@ -176,9 +188,10 @@ fun TransactionsScreen(
         // Con pocos resultados la lista no alcanza a moverse: se muestra el encabezado para no dejarlo escondido.
         LaunchedEffect(state.items.size) { if (state.items.size <= FEW_ITEMS) collapse.offset = 0f }
         Column(Modifier.padding(padding).fillMaxSize().nestedScroll(collapse.connection)) {
-            // Se esconde al bajar la lista y reaparece al subirla; el resumen del mes y el buscador quedan fijos.
+            title()
+            // Se esconde al bajar la lista y reaparece al subirla; el título, el resumen del mes y el buscador quedan fijos.
             Column(Modifier.collapsible(collapse)) {
-                header()
+                tabs()
                 FilterRow(
                     cards = state.cards.filter { !it.archived && (state.scope == Scope.BOTH || it.ownerId == userId) },
                     cardFilter = state.cardFilter,
@@ -187,12 +200,6 @@ fun TransactionsScreen(
                     onCard = vm::setCardFilter,
                     onSort = vm::setSort,
                 )
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    VIEWS.forEachIndexed { index, title -> FilterPill(title, selected = tab == index, onClick = { tab = index }) }
-                }
             }
             MonthSummaryCard(
                 monthLabel = formatMonthEs(state.year, state.month),
@@ -202,6 +209,12 @@ fun TransactionsScreen(
                 onNext = vm::nextMonth,
             )
             ErrorText(state.error, Modifier.padding(horizontal = 20.dp))
+            Box(Modifier.collapsible(collapse, second = true)) {
+                PillTabs(
+                    labels = VIEWS, selected = tab, onSelect = { tab = it },
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
+                )
+            }
             SearchField(vm, state)
 
             when {

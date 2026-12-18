@@ -158,10 +158,10 @@ export default function Gastos() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <CollapsibleHeader
-        top={
+      <CollapsibleHeader parts={[
+        { node: (
           <>
-      <PageTitle title="Gastos" actions={
+      <PageTitle compact title="Gastos" actions={
         <>
           <button type="button" onClick={exportCsv} disabled={items.length === 0} aria-label="Exportar CSV" title="Exportar CSV" className={`${ROUND} ${WIDE_ONLY} disabled:opacity-40`}>
             <Glyph d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" className="size-4" />
@@ -172,6 +172,10 @@ export default function Gastos() {
           <ScopeToggle compact className="md:hidden" />
         </>
       } />
+          </>
+        ) },
+        { hide: true, node: (
+          <>
       <GastosTabs />
       <div className="grid grid-cols-2 gap-2">
         <select className={fieldClass} aria-label="Tarjeta" value={cardId ?? ""} onChange={(e) => change({ cardId: e.target.value || null })}>
@@ -182,17 +186,29 @@ export default function Gastos() {
           {Object.entries(SORT_LABELS).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
         </select>
       </div>
-      <div className="mt-3 flex gap-2">
-        <button className={pill(!view.byCategory)} onClick={() => change({ byCategory: false })}>Lista</button>
-        <button className={pill(view.byCategory)} onClick={() => change({ byCategory: true })}>Por categoría</button>
-      </div>
           </>
-        }
-        pinned={
+        ) },
+        { node: (
           <>
       <MonthCard month={view.month} total={total} hint={`${items.length} movimientos`}
         onShift={(delta) => change({ month: shiftMonth(view.month, delta) })} />
-      <input className={`${fieldClass} mt-3`} type="search" aria-label="Buscar comercio" placeholder="Buscar comercio" value={query}
+          </>
+        ) },
+        { hide: true, node: (
+          <>
+      <div className="mt-3 flex gap-1 rounded-full bg-mist p-1 text-sm font-semibold" role="group" aria-label="Vista de los movimientos">
+        {([["Lista", false], ["Por categoría", true]] as const).map(([label, byCategory]) => (
+          <button key={label} type="button" aria-pressed={view.byCategory === byCategory} onClick={() => change({ byCategory })}
+            className={`flex-1 rounded-full py-1.5 ${view.byCategory === byCategory ? "bg-card-solid shadow-card" : "text-muted"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+          </>
+        ) },
+        { node: (
+          <>
+      <input className={`${fieldClass} mt-2`} type="search" aria-label="Buscar comercio" placeholder="Buscar comercio" value={query}
         onChange={(e) => setQuery(e.target.value)} onFocus={() => setFocused(true)} onBlur={rememberSearch} />
       {focused && query === "" ? (
         // onMouseDown evita que el campo pierda el foco antes de registrar el toque.
@@ -213,8 +229,8 @@ export default function Gastos() {
         </div>
       ) : null}
           </>
-        }
-      />
+        ) },
+      ]} />
 
       <div className="mt-3 flex flex-col gap-2">
         {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}

@@ -224,8 +224,8 @@ fun MainScaffold(
                     val txVm: TransactionsViewModel = viewModel(
                         factory = viewModelFactory { TransactionsViewModel(repo, userId, today(), app.searchHistory) },
                     )
-                    // Título y pestañas: en Movimientos los maneja TransactionsScreen (se esconden al bajar la lista).
-                    val header: @Composable () -> Unit = {
+                    // Título (fijo) y pestañas: en Movimientos los coloca TransactionsScreen (las pestañas se esconden al bajar la lista).
+                    val title: @Composable () -> Unit = {
                         Row(
                             Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -234,6 +234,8 @@ fun MainScaffold(
                             Text("Gastos", style = MaterialTheme.typography.headlineMedium)
                             if (tab == 0) TransactionsHeaderActions(txVm, names)
                         }
+                    }
+                    val tabs: @Composable () -> Unit = {
                         PillTabs(
                             labels = listOf("Movimientos", "Efectivo", "A meses"),
                             selected = tab,
@@ -242,12 +244,13 @@ fun MainScaffold(
                         )
                     }
                     Column(Modifier.fillMaxSize()) {
-                        if (tab != 0) header()
+                        if (tab != 0) { title(); tabs() }
                         when (tab) {
                             0 -> {
                                 TransactionsScreen(
                                     vm = txVm,
-                                    header = header,
+                                    title = title,
+                                    tabs = tabs,
                                     userId = userId,
                                     memberNames = names,
                                     refreshKey = refreshKey,
