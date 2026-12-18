@@ -83,8 +83,6 @@ import mx.finanzas.pareja.ui.installments.InstallmentsViewModel
 import mx.finanzas.pareja.ui.friends.FriendsScreen
 import mx.finanzas.pareja.ui.goals.GoalsScreen
 import mx.finanzas.pareja.ui.goals.GoalsViewModel
-import mx.finanzas.pareja.ui.search.SearchScreen
-import mx.finanzas.pareja.ui.search.SearchViewModel
 import mx.finanzas.pareja.ui.split.SplitScreen
 import mx.finanzas.pareja.ui.tutorials.TutorialsScreen
 import mx.finanzas.pareja.ui.reports.ReportsScreen
@@ -224,7 +222,7 @@ fun MainScaffold(
                 composable(ROUTE_TRANSACTIONS) {
                     var tab by rememberSaveable { mutableIntStateOf(0) }
                     val txVm: TransactionsViewModel = viewModel(
-                        factory = viewModelFactory { TransactionsViewModel(repo, userId, today()) },
+                        factory = viewModelFactory { TransactionsViewModel(repo, userId, today(), app.searchHistory) },
                     )
                     Column(Modifier.fillMaxSize()) {
                         Row(
@@ -233,7 +231,7 @@ fun MainScaffold(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("Gastos", style = MaterialTheme.typography.headlineMedium)
-                            if (tab == 0) TransactionsHeaderActions(txVm, names) { nav.navigate("search") }
+                            if (tab == 0) TransactionsHeaderActions(txVm, names)
                         }
                         PillTabs(
                             labels = listOf("Movimientos", "Efectivo", "A meses"),
@@ -382,14 +380,6 @@ fun MainScaffold(
                         factory = viewModelFactory { GoalsViewModel(repo, userId, householdId, today()) },
                     )
                     GoalsScreen(vm = vm, userId = userId, today = today(), onBack = { nav.popBackStack() })
-                }
-                composable("search") {
-                    val vm: SearchViewModel = viewModel(factory = viewModelFactory { SearchViewModel(repo, userId, today(), app.searchHistory) })
-                    SearchScreen(
-                        vm = vm, userId = userId, memberNames = names,
-                        onEdit = { id -> nav.navigate("tx_form?id=$id") },
-                        onBack = { nav.popBackStack() },
-                    )
                 }
                 composable("split") {
                     SplitScreen(

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GastosTabs } from "@/components/Dock";
 import { ScopeToggle, useFinance } from "@/components/Shell";
 import { Bar, Card, Glyph, IconTile, MonthCard, PageTitle, Tag, fieldClass } from "@/components/ui";
@@ -10,12 +10,15 @@ import { downloadCsv, toCsv } from "@/lib/csv";
 import type { Tx } from "@/lib/data";
 import { currentMonth, dayLabel, monthLabel, mxn, shiftMonth, todayIso } from "@/lib/format";
 import { monthSummary, shareSummary } from "@/lib/monthSummary";
+import { pushHistory, removeHistory, suggestions } from "@/lib/searchHistory";
 import { supabase } from "@/lib/supabase";
 import {
   dayTotals, filterAndSort, SORT_LABELS, spendingByCategory, type TxSort,
 } from "@/lib/transactions";
 
 type Item = Tx & { notes: string | null };
+
+const HISTORY_KEY = "search_history";
 
 // En pantallas muy angostas solo queda la lupa: exportar y compartir se ocultan.
 const WIDE_ONLY = "max-[379px]:hidden";
@@ -43,6 +46,18 @@ export default function Gastos() {
   const [monthItems, setMonthItems] = useState<Item[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
+  const [history, setHistory] = useState<string[]>([]);
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    try { setHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? "[]")); } catch { /* historial ilegible: se empieza vacío */ }
+  }, []);
+  const updateHistory = (next: string[]) => { setHistory(next); localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); };
+  // Se recuerda al salir del campo, y solo lo que encontró algo: no cada letra tecleada.
+  const rememberSearch = () => {
+    setFocused(false);
+    if (query.trim().length >= 2 && visibleCount > 0) updateHistory(pushHistory(history, query));
+  };
   const [suggesting, setSuggesting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const change = (patch: Partial<typeof view>) => setView((v) => (lastView = { ...v, ...patch }));
@@ -83,6 +98,8 @@ export default function Gastos() {
   const visible = (monthItems ?? []).filter(
     (t) => (scope === "both" || t.owner_id === uid) && (needle === "" || t.merchant.toLowerCase().includes(needle)),
   );
+  const visibleCount = visible.length;
+  const ideas = suggestions(finance.txs.filter((t) => t.owner_id === uid).map((t) => t.merchant), 5);
   const items = filterAndSort(visible, cardId, view.sort);
   const total = items.filter((t) => t.status === "confirmed").reduce((sum, t) => sum + t.amount, 0);
   const totals = dayTotals(items);
@@ -143,9 +160,10 @@ export default function Gastos() {
     <div className="mx-auto max-w-2xl">
       <PageTitle title="Gastos" actions={
         <>
-          <Link href="/buscar" aria-label="Buscar en todos los meses" title="Buscar en todos los meses" className={ROUND}>
+          <button type="button" onClick={() => { searchRef.current?.scrollIntoView({ block: "center" }); searchRef.current?.focus(); }}
+            aria-label="Buscar" title="Buscar" className={ROUND}>
             <Glyph d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" className="size-4" />
-          </Link>
+          </button>
           <button type="button" onClick={exportCsv} disabled={items.length === 0} aria-label="Exportar CSV" title="Exportar CSV" className={`${ROUND} ${WIDE_ONLY} disabled:opacity-40`}>
             <Glyph d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" className="size-4" />
           </button>
@@ -174,7 +192,26 @@ export default function Gastos() {
         <button className={pill(!view.byCategory)} onClick={() => change({ byCategory: false })}>Lista</button>
         <button className={pill(view.byCategory)} onClick={() => change({ byCategory: true })}>Por categoría</button>
       </div>
-      <input className={`${fieldClass} mt-3`} placeholder="Buscar comercio" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input ref={searchRef} className={`${fieldClass} mt-3`} type="search" aria-label="Buscar comercio" placeholder="Buscar comercio" value={query}
+        onChange={(e) => setQuery(e.target.value)} onFocus={() => setFocused(true)} onBlur={rememberSearch} />
+      {focused && query === "" ? (
+        // onMouseDown evita que el campo pierda el foco antes de registrar el toque.
+        <div className="mt-2 flex flex-wrap gap-2" onMouseDown={(e) => e.preventDefault()}>
+          {history.map((h) => (
+            <span key={`h-${h}`} className="flex items-center rounded-full border border-line bg-card text-sm font-semibold">
+              <button type="button" className="min-h-9 max-w-[12rem] truncate pl-3" onClick={() => setQuery(h)}>{h}</button>
+              <button type="button" aria-label={`Quitar ${h} del historial`} className="grid size-9 place-items-center text-muted"
+                onClick={() => updateHistory(removeHistory(history, h))}>
+                <Glyph d="M6 6l12 12M18 6 6 18" className="size-3.5" />
+              </button>
+            </span>
+          ))}
+          {ideas.filter((i) => !history.some((h) => h.toLowerCase() === i.toLowerCase())).map((idea) => (
+            <button key={`i-${idea}`} type="button" onClick={() => setQuery(idea)}
+              className="min-h-9 max-w-[12rem] truncate rounded-full border border-line px-3 text-sm text-muted">{idea}</button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="mt-3 flex flex-col gap-2">
         {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}

@@ -17,6 +17,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -153,12 +161,13 @@ fun TransactionsScreen(
             ) {
                 VIEWS.forEachIndexed { index, title -> FilterPill(title, selected = tab == index, onClick = { tab = index }) }
             }
+            SearchField(vm, state)
 
             when {
                 state.items.isEmpty() && !state.loading ->
                     EmptyState(
-                        title = "Sin gastos este mes",
-                        subtitle = "Registra un gasto con el botón +.",
+                        title = if (state.query.isBlank()) "Sin gastos este mes" else "Sin resultados",
+                        subtitle = if (state.query.isBlank()) "Registra un gasto con el botón +." else "Prueba con otra palabra.",
                     )
                 tab == 0 -> LazyColumn(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp + LocalDockInset.current),
@@ -478,17 +487,52 @@ private fun shareSummaryImage(context: android.content.Context, summary: MonthSu
     context.startActivity(android.content.Intent.createChooser(send, "Compartir resumen"))
 }
 
+/** Buscador de comercio del mes; con el campo enfocado y vacío muestra recientes (se quitan con ×) e ideas. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SearchField(vm: TransactionsViewModel, state: TransactionsUiState) {
+    val focus = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(state.focusTick) { if (state.focusTick > 0) focus.requestFocus() }
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        OutlinedTextField(
+            value = state.query, onValueChange = vm::setQuery, label = { Text("Buscar comercio") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged {
+                if (focused && !it.isFocused) vm.rememberQuery()
+                focused = it.isFocused
+            },
+        )
+        if (focused && state.query.isEmpty()) {
+            val ideas = remember(state.items) { vm.ideas() }.filter { idea -> state.history.none { it.equals(idea, ignoreCase = true) } }
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.history.forEach { term ->
+                    InputChip(
+                        selected = false, onClick = { vm.setQuery(term) }, label = { Text(term, maxLines = 1) },
+                        trailingIcon = {
+                            Icon(
+                                Icons.Filled.Close, contentDescription = "Quitar $term del historial",
+                                modifier = Modifier.size(18.dp).clickable { vm.removeFromHistory(term) },
+                            )
+                        },
+                    )
+                }
+                ideas.forEach { idea -> SuggestionChip(onClick = { vm.setQuery(idea) }, label = { Text(idea, maxLines = 1) }) }
+            }
+        }
+    }
+}
+
 /**
  * Lo que va a la derecha del título «Gastos» en Movimientos: buscar, exportar CSV, compartir resumen y Míos/Ambos.
  * Vive aquí porque necesita los gastos del mes que carga el mismo [TransactionsViewModel] de la lista.
  */
 @Composable
-internal fun TransactionsHeaderActions(vm: TransactionsViewModel, memberNames: Map<String, String>, onSearch: () -> Unit) {
+internal fun TransactionsHeaderActions(vm: TransactionsViewModel, memberNames: Map<String, String>) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val hasItems = state.items.isNotEmpty()
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        RoundAction(Icons.Outlined.Search, "Buscar en todos los meses", true, onSearch)
+        RoundAction(Icons.Outlined.Search, "Buscar", true, vm::focusSearch)
         // En pantallas muy angostas solo queda la lupa; exportar y compartir están en la web y en pantallas más anchas.
         val wide = LocalConfiguration.current.screenWidthDp >= WIDE_ACTIONS_DP
         if (wide) RoundAction(Icons.Outlined.FileDownload, "Exportar CSV", hasItems) {

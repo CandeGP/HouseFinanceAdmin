@@ -8,7 +8,7 @@ import mx.finanzas.pareja.capture.UnparsedLogStore
 import mx.finanzas.pareja.data.FinanceRepository
 import mx.finanzas.pareja.data.SupabaseFinanceRepository
 import mx.finanzas.pareja.data.createSupabase
-import mx.finanzas.pareja.ui.search.SearchHistoryStore
+import mx.finanzas.pareja.ui.transactions.SearchHistoryStore
 import mx.finanzas.pareja.update.UpdateController
 
 class FinanzasApp : Application() {

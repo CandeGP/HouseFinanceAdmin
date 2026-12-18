@@ -1,5 +1,6 @@
 package mx.finanzas.pareja.ui.transactions
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -9,6 +10,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import mx.finanzas.pareja.data.Card
 import mx.finanzas.pareja.data.Category
 import mx.finanzas.pareja.data.FinanceRepository
@@ -17,6 +21,9 @@ import mx.finanzas.pareja.data.userMessage
 import mx.finanzas.pareja.domain.TxSort
 import mx.finanzas.pareja.domain.filterAndSort
 import mx.finanzas.pareja.domain.monthBounds
+import mx.finanzas.pareja.domain.pushHistory
+import mx.finanzas.pareja.domain.removeHistory
+import mx.finanzas.pareja.domain.searchSuggestions
 import mx.finanzas.pareja.ui.dashboard.Scope
 
 data class TransactionsUiState(
@@ -29,6 +36,11 @@ data class TransactionsUiState(
     /** Filtro por tarjeta (null = todas) y orden de los movimientos; por defecto, por fecha. */
     val cardFilter: String? = null,
     val sort: TxSort = TxSort.DATE,
+    /** Texto del buscador de comercio (solo el mes que ves, según Míos/Ambos). */
+    val query: String = "",
+    val history: List<String> = emptyList(),
+    /** Sube cada vez que se toca la lupa del título, para enfocar el campo. */
+    val focusTick: Int = 0,
     val loading: Boolean = true,
     val error: String? = null,
 )
@@ -37,8 +49,11 @@ class TransactionsViewModel(
     private val repo: FinanceRepository,
     private val userId: String,
     private val today: LocalDate,
+    private val historyStore: SearchHistoryStore? = null,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(TransactionsUiState(year = today.year, month = today.monthNumber))
+    private val _state = MutableStateFlow(
+        TransactionsUiState(year = today.year, month = today.monthNumber, history = historyStore?.load().orEmpty()),
+    )
     val state: StateFlow<TransactionsUiState> = _state.asStateFlow()
 
     private var monthItems: List<Transaction> = emptyList()
@@ -75,6 +90,30 @@ class TransactionsViewModel(
         publish()
     }
 
+    fun setQuery(text: String) {
+        _state.update { it.copy(query = text) }
+        publish()
+    }
+
+    fun focusSearch() = _state.update { it.copy(focusTick = it.focusTick + 1) }
+
+    /** Al salir del campo se recuerda lo buscado, solo si encontró algo: no cada letra tecleada. */
+    fun rememberQuery() {
+        val s = _state.value
+        if (s.query.trim().length < 2 || s.items.isEmpty()) return
+        updateHistory(pushHistory(s.history, s.query))
+    }
+
+    fun removeFromHistory(term: String) = updateHistory(removeHistory(_state.value.history, term))
+
+    /** Comercios que más repites en el mes (o ideas generales si hay pocos), para tocar y buscar. */
+    fun ideas(): List<String> = searchSuggestions(monthItems.filter { it.ownerId == userId }.map { it.merchant }, 5)
+
+    private fun updateHistory(next: List<String>) {
+        historyStore?.save(next)
+        _state.update { it.copy(history = next) }
+    }
+
     fun setSort(sort: TxSort) {
         _state.update { it.copy(sort = sort) }
         publish()
@@ -107,6 +146,23 @@ class TransactionsViewModel(
     private fun publish() {
         val scope = _state.value.scope
         val visible = if (scope == Scope.MINE) monthItems.filter { it.ownerId == userId } else monthItems
-        _state.update { it.copy(items = filterAndSort(visible, it.cardFilter, it.sort)) }
+        _state.update { s ->
+            val needle = s.query.trim()
+            val matching = if (needle.isEmpty()) visible else visible.filter { it.merchant.contains(needle, ignoreCase = true) }
+            s.copy(items = filterAndSort(matching, s.cardFilter, s.sort))
+        }
+    }
+}
+
+/** Historial corto de búsquedas, en SharedPreferences privadas (solo en este teléfono). */
+class SearchHistoryStore(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("search_history", Context.MODE_PRIVATE)
+    private val serializer = ListSerializer(String.serializer())
+
+    fun load(): List<String> =
+        runCatching { Json.decodeFromString(serializer, prefs.getString("items", "[]").orEmpty()) }.getOrDefault(emptyList())
+
+    fun save(items: List<String>) {
+        prefs.edit().putString("items", Json.encodeToString(serializer, items)).apply()
     }
 }
