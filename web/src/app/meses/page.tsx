@@ -6,6 +6,10 @@ import { Bar, Card, CardChip, PageTitle, Tag } from "@/components/ui";
 import { dayLabel, monthLabel, mxn } from "@/lib/format";
 import { pendingInstallments, projectInstallments } from "@/lib/plan";
 
+const MONTHS_IN_CHART = 5;
+const compact = (n: number) => (n >= 1000 ? `$${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : `$${Math.round(n)}`);
+const monthShort = (key: string) => new Intl.DateTimeFormat("es-MX", { month: "short", timeZone: "UTC" }).format(new Date(`${key}-01T00:00:00Z`));
+
 /** Calendario de compras a meses: lo que se paga de mensualidades en cada mes que viene. */
 export default function Meses() {
   const { finance, uid, scope } = useFinance();
@@ -28,6 +32,23 @@ export default function Meses() {
           {pending.installments} mensualidades{pending.lastMonth ? ` hasta ${monthLabel(pending.lastMonth)}` : ""}
         </p>
       </section>
+
+      {months.length > 0 ? (
+        <Card className="mt-3">
+          <p className="mb-4 font-semibold">Mensualidades por mes</p>
+          <div className="flex items-end gap-3" role="img" aria-label="Gráfica de mensualidades por mes">
+            {months.slice(0, MONTHS_IN_CHART).map((m) => (
+              <div key={m.key} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                <span className="text-[11px] font-semibold">{compact(m.total)}</span>
+                <div className="flex h-28 w-full items-end">
+                  <span className="w-full rounded-t-xl [background:linear-gradient(180deg,#8B7CFF,#FF6FA8)]" style={{ height: `${Math.max(4, (m.total / peak) * 100)}%` }} />
+                </div>
+                <span className="text-xs capitalize text-muted">{monthShort(m.key)}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       <section className="mt-3 flex flex-col gap-3">
         {months.map((month, index) => (

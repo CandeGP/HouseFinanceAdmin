@@ -69,11 +69,11 @@ export function Tag({ children }: { children: ReactNode }) {
   );
 }
 
-export function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+export function Stat({ label, value, hint, compact }: { label: string; value: string; hint?: string; compact?: boolean }) {
   return (
-    <Card>
+    <Card className="min-w-0">
       <p className="text-[10px] font-semibold uppercase tracking-[0.04em] text-smoke">{label}</p>
-      <p className="mt-2 text-3xl font-semibold tracking-[-0.03em]">{value}</p>
+      <p className={`mt-2 font-semibold tracking-[-0.03em] ${compact ? "text-2xl" : "text-3xl"}`}>{value}</p>
       {hint ? <p className="mt-1 text-sm text-muted">{hint}</p> : null}
     </Card>
   );

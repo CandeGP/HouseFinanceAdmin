@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { useFinance } from "@/components/Shell";
 import { fieldClass, primaryButton } from "@/components/ui";
+import { CardVisual } from "@/components/WalletStack";
 import { CARD_BRANDS, CARD_COLORS, validateCard, type CardDraft, type CardField } from "@/lib/card";
 import { supabase } from "@/lib/supabase";
 
 const chip = (on: boolean) => `rounded-2xl border bg-card px-3 py-2.5 text-sm font-semibold ${on ? "border-2 border-accent" : "border-line"}`;
+const pill = (on: boolean) => `min-h-11 rounded-full border px-4 text-sm font-semibold ${on ? "border-2 border-accent bg-card" : "border-line bg-card"}`;
 const label = "mb-2 mt-5 text-xs font-bold tracking-[0.08em] text-muted";
 
 export function CardForm({ id, onDone }: { id: string | null; onDone?: () => void }) {
@@ -86,19 +88,25 @@ export function CardForm({ id, onDone }: { id: string | null; onDone?: () => voi
       {message ? <p className="mb-3 text-sm text-red-600 dark:text-red-400">{message}</p> : null}
 
       <fieldset disabled={busy} className="min-w-0">
-        <div className="grid grid-cols-2 gap-2">
+        <CardVisual card={{
+          id: card?.id ?? "nueva", name: draft.name.trim() || "Mi tarjeta", bank: draft.bank, last4: draft.last4.padEnd(4, "•").slice(0, 4),
+          color: draft.color, brand: draft.brand, kind: draft.kind, frozen: card?.frozen ?? false,
+        }} />
+
+        <div role="group" aria-label="Tipo" className="mt-4 grid grid-cols-2 rounded-full border border-line bg-card p-1">
           {(["credit", "debit"] as const).map((kind) => (
-            <button type="button" key={kind} aria-pressed={draft.kind === kind} onClick={() => set({ kind })} className={chip(draft.kind === kind)}>
+            <button type="button" key={kind} aria-pressed={draft.kind === kind} onClick={() => set({ kind })}
+              className={`min-h-10 rounded-full text-sm font-semibold ${draft.kind === kind ? "bg-accent text-on-accent" : "text-muted"}`}>
               {kind === "credit" ? "Crédito" : "Débito"}
             </button>
           ))}
         </div>
 
         <p className={label}>MARCA</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex flex-wrap gap-2">
           {CARD_BRANDS.map(([value, name]) => (
             <button type="button" key={value} aria-pressed={draft.brand === value}
-              onClick={() => set({ brand: draft.brand === value ? null : value })} className={chip(draft.brand === value)}>
+              onClick={() => set({ brand: draft.brand === value ? null : value })} className={pill(draft.brand === value)}>
               {name}
             </button>
           ))}
@@ -140,9 +148,11 @@ export function CardForm({ id, onDone }: { id: string | null; onDone?: () => voi
           })}
         </div>
 
-        <button type="submit" className={`${primaryButton} mt-6 w-full`}>
+        <div className="sticky bottom-4 z-10 mt-6">
+        <button type="submit" className={`${primaryButton} w-full shadow-card`}>
           {busy ? "Guardando…" : card ? "Guardar cambios" : "Guardar tarjeta"}
         </button>
+        </div>
         {card ? (
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={() => write({ frozen: !card.frozen })} className={chip(false)}>

@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
 import { BackLabel, Bar, Card, EditLabel, fieldClass, primaryButton, Stat } from "@/components/ui";
-import { cardAccent, cardLabel } from "@/lib/cards";
+import { CardVisual } from "@/components/WalletStack";
 import { dayLabel, mxn, payLabel, todayIso } from "@/lib/format";
 import { balanceMessage, compareBalance, debtTotal, dueLine, nextPayment, parseBankBalance } from "@/lib/plan";
 import { supabase } from "@/lib/supabase";
@@ -60,19 +60,21 @@ function Detalle() {
         {mine ? <Link href={`/tarjeta?id=${card.id}`} className="inline-flex min-h-11 items-center font-semibold text-accent"><EditLabel /></Link> : <span className="w-12" />}
       </div>
 
-      <Card className="!p-4" style={{ borderTop: `6px solid ${cardAccent(card)}` }}>
-        <p className="text-muted">{cardLabel(card)}</p>
+      <CardVisual card={card} />
+      <Card className="mt-3 !p-4">
         {debit ? (
-          <p className="mt-2">Tarjeta de débito: no tiene corte, pago ni límite.</p>
+          <p>Tarjeta de débito: no tiene corte, pago ni límite.</p>
         ) : (
           <>
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <Stat label="Debes en total" value={mxn(debt)} />
-              <Stat label="Disponible" value={mxn(Math.max(card.credit_limit - debt, 0))} />
+            <div className="grid grid-cols-2 gap-3">
+              <Stat compact label="Debes en total" value={mxn(debt)} />
+              <Stat compact label="Disponible" value={mxn(Math.max(card.credit_limit - debt, 0))} />
             </div>
-            <p className="mt-3 text-sm font-semibold">
-              Corte día {card.cutoff_day} · Pago día {card.due_day}{card.has_cashback ? " · Cashback" : ""}
-            </p>
+            <div className="mt-3 flex flex-wrap gap-2 text-sm font-semibold">
+              <span className="rounded-full border border-line px-3 py-1.5">Corte día {card.cutoff_day}</span>
+              <span className="rounded-full border border-line px-3 py-1.5">Pago día {card.due_day}</span>
+              {card.has_cashback ? <span className="rounded-full border border-line px-3 py-1.5">Cashback</span> : null}
+            </div>
           </>
         )}
         {card.alt_last4?.length ? <p className="mt-2 text-sm text-muted">También aparece como: {card.alt_last4.map((x) => `•••• ${x}`).join(", ")}</p> : null}
