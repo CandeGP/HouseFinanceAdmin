@@ -139,7 +139,11 @@ fun MainScaffold(
 
     // Al guardar, confirmar o importar gastos se revisa si se superó algún presupuesto.
     val app = LocalContext.current.applicationContext as FinanzasApp
-    LaunchedEffect(refreshKey) { if (refreshKey > 0) runCatching { AlertRunner.run(app) } }
+    // Gastos guardados sin conexión: se envían al abrir la app y tras cada guardado.
+    LaunchedEffect(refreshKey) {
+        if (runCatching { app.offlineExpenses.drain(repo::addTransaction) }.getOrDefault(0) > 0) refreshKey++
+        if (refreshKey > 0) runCatching { AlertRunner.run(app) }
+    }
 
     val userId = session.userId
     val householdId = session.me.householdId
@@ -420,7 +424,7 @@ fun MainScaffold(
                     val editingId = entry.arguments?.getString("id")
                     val vm: TransactionFormViewModel = viewModel(
                         factory = viewModelFactory {
-                            TransactionFormViewModel(repo, userId, householdId, editingId, today())
+                            TransactionFormViewModel(repo, userId, householdId, editingId, today(), app.offlineExpenses)
                         },
                     )
                     TransactionFormScreen(

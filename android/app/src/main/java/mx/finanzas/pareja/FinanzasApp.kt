@@ -2,6 +2,7 @@ package mx.finanzas.pareja
 
 import android.app.Application
 import mx.finanzas.pareja.alerts.CycleAlertScheduler
+import mx.finanzas.pareja.capture.OfflineExpenseStore
 import mx.finanzas.pareja.capture.PendingCaptureStore
 import mx.finanzas.pareja.capture.UnparsedLogStore
 import mx.finanzas.pareja.data.FinanceRepository
@@ -20,6 +21,8 @@ class FinanzasApp : Application() {
     }
 
     val captureStore: PendingCaptureStore by lazy { PendingCaptureStore(this) }
+
+    val offlineExpenses: OfflineExpenseStore by lazy { OfflineExpenseStore(this) }
 
     val unparsedLog: UnparsedLogStore by lazy { UnparsedLogStore(this) }
 

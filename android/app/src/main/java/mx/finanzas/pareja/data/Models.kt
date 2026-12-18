@@ -2,6 +2,9 @@ package mx.finanzas.pareja.data
 
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
+import java.util.UUID
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -159,6 +162,9 @@ data class Transaction(
 
 @Serializable
 data class NewTransaction(
+    /** Se genera en el teléfono y siempre se envía: reenviar un gasto guardado sin conexión no lo duplica. */
+    @OptIn(ExperimentalSerializationApi::class) @EncodeDefault
+    val id: String = UUID.randomUUID().toString(),
     @SerialName("household_id") val householdId: String,
     @SerialName("owner_id") val ownerId: String,
     @SerialName("card_id") val cardId: String? = null,

@@ -24,6 +24,8 @@ import mx.finanzas.pareja.data.NewTransaction
 import mx.finanzas.pareja.data.PaymentMode
 import mx.finanzas.pareja.data.Transaction
 import mx.finanzas.pareja.data.TransactionPatch
+import mx.finanzas.pareja.capture.OfflineExpenseStore
+import mx.finanzas.pareja.data.isConnectivityError
 import mx.finanzas.pareja.data.userMessage
 import java.util.Locale
 import mx.finanzas.pareja.domain.DraftField
@@ -68,6 +70,7 @@ class TransactionFormViewModel(
     private val householdId: String,
     private val editingId: String?,
     val today: LocalDate,
+    private val offline: OfflineExpenseStore? = null,
 ) : ViewModel() {
     /** Tus gastos recientes (lo más nuevo primero), para sugerir categoría y tarjeta por comercio. */
     private var history: List<Transaction> = emptyList()
@@ -242,14 +245,21 @@ class TransactionFormViewModel(
                     finalPath = path
                 }
                 if (editingId == null) {
-                    repo.addTransaction(
-                        NewTransaction(
-                            householdId = householdId, ownerId = userId, cardId = v.cardId,
-                            categoryId = v.categoryId, merchant = v.merchant, amount = v.amount,
-                            occurredAt = v.date, paymentMode = v.mode, installments = v.installments,
-                            installmentNumber = v.installmentNumber, notes = v.notes, evidencePath = finalPath,
-                        ),
+                    val tx = NewTransaction(
+                        householdId = householdId, ownerId = userId, cardId = v.cardId,
+                        categoryId = v.categoryId, merchant = v.merchant, amount = v.amount,
+                        occurredAt = v.date, paymentMode = v.mode, installments = v.installments,
+                        installmentNumber = v.installmentNumber, notes = v.notes, evidencePath = finalPath,
                     )
+                    try {
+                        repo.addTransaction(tx)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Sin red y sin foto por subir: se guarda en el teléfono y se envía al volver la conexión.
+                        if (offline == null || !isConnectivityError(e) || snapshot.pendingEvidence != null) throw e
+                        offline.enqueue(tx)
+                    }
                 } else {
                     repo.updateTransaction(
                         editingId,
