@@ -26,6 +26,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -56,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -109,6 +113,7 @@ fun TransactionsScreen(
     memberNames: Map<String, String>,
     refreshKey: Int,
     onEdit: (String) -> Unit,
+    onSearch: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(refreshKey) { if (refreshKey > 0) vm.load() }
@@ -126,6 +131,26 @@ fun TransactionsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            val context = LocalContext.current
+            val hasItems = state.items.isNotEmpty()
+            // Mismos círculos que «Importar estado de cuenta» en Tarjetas.
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+            ) {
+                RoundAction(Icons.Outlined.Search, "Buscar en todos los meses", true, onSearch)
+                RoundAction(Icons.Outlined.FileDownload, "Exportar CSV", hasItems) {
+                    shareCsv(context, state.year, state.month, transactionsCsv(
+                        state.items,
+                        cardName = { cardsById[it]?.name },
+                        categoryName = { categoryNames[it] },
+                        ownerName = { memberNames[it] },
+                    ))
+                }
+                RoundAction(Icons.Outlined.Share, "Compartir resumen", hasItems) {
+                    shareSummaryImage(context, monthSummary(formatMonthEs(state.year, state.month), state.items, state.categories))
+                }
+            }
             FilterRow(
                 scope = state.scope,
                 onScope = vm::setScope,
@@ -144,20 +169,6 @@ fun TransactionsScreen(
                 onNext = vm::nextMonth,
             )
             ErrorText(state.error, Modifier.padding(horizontal = 20.dp))
-            val context = LocalContext.current
-            if (state.items.isNotEmpty()) {
-                TextButton(onClick = {
-                    shareCsv(context, state.year, state.month, transactionsCsv(
-                        state.items,
-                        cardName = { cardsById[it]?.name },
-                        categoryName = { categoryNames[it] },
-                        ownerName = { memberNames[it] },
-                    ))
-                }, modifier = Modifier.padding(start = 12.dp)) { Text("Exportar CSV") }
-                TextButton(onClick = {
-                    shareSummaryImage(context, monthSummary(formatMonthEs(state.year, state.month), state.items, state.categories))
-                }, modifier = Modifier.padding(start = 12.dp)) { Text("Compartir resumen") }
-            }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -489,4 +500,21 @@ private fun shareSummaryImage(context: android.content.Context, summary: MonthSu
         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(android.content.Intent.createChooser(send, "Compartir resumen"))
+}
+
+/** Botón redondo de 44 dp con ícono turquesa, el mismo de «Importar estado de cuenta». */
+@Composable
+private fun RoundAction(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(44.dp).alpha(if (enabled) 1f else 0.4f),
+        shape = CircleShape,
+        color = AppTheme.tokens.glass,
+        border = BorderStroke(1.dp, AppTheme.tokens.glassBorder),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = description, tint = AppTheme.tokens.chart[3], modifier = Modifier.size(20.dp))
+        }
+    }
 }

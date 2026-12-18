@@ -231,12 +231,6 @@ fun MainScaffold(
                             onSelect = { tab = it },
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp),
                         )
-                        if (tab == 0) {
-                            androidx.compose.material3.TextButton(
-                                onClick = { nav.navigate("search") },
-                                modifier = Modifier.padding(start = 12.dp),
-                            ) { Text("Buscar en todos los meses ›") }
-                        }
                         when (tab) {
                             0 -> {
                                 val vm: TransactionsViewModel = viewModel(
@@ -248,6 +242,7 @@ fun MainScaffold(
                                     memberNames = names,
                                     refreshKey = refreshKey,
                                     onEdit = { id -> nav.navigate("tx_form?id=$id") },
+                                    onSearch = { nav.navigate("search") },
                                 )
                             }
                             1 -> {
