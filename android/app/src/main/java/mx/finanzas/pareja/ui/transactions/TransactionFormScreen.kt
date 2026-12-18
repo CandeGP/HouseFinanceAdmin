@@ -108,6 +108,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import mx.finanzas.pareja.data.Category
 import mx.finanzas.pareja.domain.categoryEmoji
 import mx.finanzas.pareja.domain.cardLabel
+import mx.finanzas.pareja.ui.payments.loadEvidence
 import mx.finanzas.pareja.ui.payments.newCameraUri
 import mx.finanzas.pareja.data.Card as CardModel
 
@@ -129,12 +130,14 @@ fun TransactionFormScreen(
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // La imagen (foto o galería) se lee en el teléfono (OCR local) y solo autorrellena el formulario; no se guarda ni se sube.
+    // La imagen (foto o galería) se lee en el teléfono (OCR local) para autorrellenar el formulario y
+    // queda adjunta como foto del ticket: se sube solo al guardar el gasto.
     fun readReceipt(uri: Uri) {
         scope.launch {
             scanning = true
             val text = runCatching { ocrImageText(context, uri) }.getOrDefault("")
             vm.applyReceipt(parseReceipt(text))
+            loadEvidence(context, uri)?.let { vm.attachEvidence(it.bytes, it.mimeType) }
             scanning = false
         }
     }
@@ -187,6 +190,16 @@ fun TransactionFormScreen(
                 ErrorText(state.message)
 
                 if (scanning) Text("Leyendo imagen…", style = MaterialTheme.typography.bodySmall)
+                if (state.hasEvidence) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Foto del ticket adjunta",
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = vm::removeEvidence, enabled = !state.saving) { Text("Quitar") }
+                    }
+                }
                 // Región en vivo: el lector de pantalla anuncia lo que se leyó sin que haya que buscarlo.
                 state.receiptNote?.let {
                     Text(

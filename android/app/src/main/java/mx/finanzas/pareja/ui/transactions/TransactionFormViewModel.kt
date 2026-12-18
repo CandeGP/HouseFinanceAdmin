@@ -33,6 +33,9 @@ import mx.finanzas.pareja.domain.TransactionDraft
 import mx.finanzas.pareja.domain.ValidDraft
 import mx.finanzas.pareja.domain.formatDateEs
 import mx.finanzas.pareja.domain.formatMxn
+import mx.finanzas.pareja.domain.evidencePath
+import mx.finanzas.pareja.ui.payments.PendingEvidence
+import java.util.UUID
 
 data class FormUiState(
     val draft: TransactionDraft,
@@ -51,7 +54,13 @@ data class FormUiState(
     val topCardIds: List<String> = emptyList(),
     /** Aviso de lo que se completó solo a partir del último gasto en el mismo comercio. */
     val suggestionNote: String? = null,
-)
+    /** Foto del ticket: la ya guardada, la recién elegida (se sube al guardar) o quitada. */
+    val existingEvidencePath: String? = null,
+    val pendingEvidence: PendingEvidence? = null,
+    val evidenceRemoved: Boolean = false,
+) {
+    val hasEvidence: Boolean get() = pendingEvidence != null || (existingEvidencePath != null && !evidenceRemoved)
+}
 
 class TransactionFormViewModel(
     private val repo: FinanceRepository,
@@ -138,6 +147,17 @@ class TransactionFormViewModel(
         }
     }
 
+    /** Adjunta la foto del ticket (JPG, PNG o WebP de hasta 10 MB); se sube al guardar. */
+    fun attachEvidence(bytes: ByteArray, mimeType: String) {
+        if (mimeType == "application/pdf" || evidencePath(householdId, userId, "x", mimeType) == null) return
+        if (bytes.size > MAX_EVIDENCE_BYTES) return
+        _state.update { it.copy(pendingEvidence = PendingEvidence(bytes, mimeType), evidenceRemoved = false) }
+    }
+
+    fun removeEvidence() {
+        _state.update { it.copy(pendingEvidence = null, evidenceRemoved = true) }
+    }
+
     fun dismissMessage() {
         _state.update { it.copy(message = null) }
     }
@@ -175,10 +195,11 @@ class TransactionFormViewModel(
                         existing != null && existing.ownerId != userId ->
                             base.copy(
                                 draft = existing.toDraft(),
+                                existingEvidencePath = existing.evidencePath,
                                 readOnly = true,
                                 message = "Solo puedes editar tus propios gastos",
                             )
-                        existing != null -> base.copy(draft = existing.toDraft())
+                        existing != null -> base.copy(draft = existing.toDraft(), existingEvidencePath = existing.evidencePath)
                         else -> base
                     }
                 }
@@ -209,14 +230,24 @@ class TransactionFormViewModel(
     private fun persist(v: ValidDraft) {
         viewModelScope.launch {
             _state.update { it.copy(saving = true, message = null) }
+            val snapshot = _state.value
+            val previousPath = snapshot.existingEvidencePath
+            var uploaded: String? = null
             try {
+                var finalPath: String? = if (snapshot.evidenceRemoved) null else previousPath
+                snapshot.pendingEvidence?.let { pending ->
+                    val path = requireNotNull(evidencePath(householdId, userId, UUID.randomUUID().toString(), pending.mimeType))
+                    repo.uploadEvidence(path, pending.bytes, pending.mimeType)
+                    uploaded = path
+                    finalPath = path
+                }
                 if (editingId == null) {
                     repo.addTransaction(
                         NewTransaction(
                             householdId = householdId, ownerId = userId, cardId = v.cardId,
                             categoryId = v.categoryId, merchant = v.merchant, amount = v.amount,
                             occurredAt = v.date, paymentMode = v.mode, installments = v.installments,
-                            installmentNumber = v.installmentNumber, notes = v.notes,
+                            installmentNumber = v.installmentNumber, notes = v.notes, evidencePath = finalPath,
                         ),
                     )
                 } else {
@@ -226,19 +257,26 @@ class TransactionFormViewModel(
                             cardId = v.cardId, categoryId = v.categoryId, merchant = v.merchant,
                             amount = v.amount, occurredAt = v.date, paymentMode = v.mode,
                             installments = v.installments, installmentNumber = v.installmentNumber,
-                            notes = v.notes,
+                            notes = v.notes, evidencePath = finalPath,
                         ),
                     )
+                }
+                // La foto anterior queda huérfana si se cambió o se quitó; borrarla es mejor esfuerzo.
+                if (previousPath != null && previousPath != finalPath) {
+                    try { repo.deleteEvidence(previousPath) } catch (_: Exception) { /* huérfano inocuo */ }
                 }
                 _state.update { it.copy(saving = false, saved = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                uploaded?.let { path -> try { repo.deleteEvidence(path) } catch (_: Exception) { /* mejor esfuerzo */ } }
                 _state.update { it.copy(saving = false, message = userMessage(e)) }
             }
         }
     }
 }
+
+private const val MAX_EVIDENCE_BYTES = 10 * 1024 * 1024 // mismo límite que el bucket
 
 private fun Transaction.toDraft() = TransactionDraft(
     merchant = merchant,

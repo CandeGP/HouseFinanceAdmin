@@ -85,7 +85,9 @@ import mx.finanzas.pareja.domain.TxSort
 import mx.finanzas.pareja.domain.cardLabel
 import mx.finanzas.pareja.domain.dayTotals
 import mx.finanzas.pareja.domain.formatDayMonthEs
-import mx.finanzas.pareja.domain.formatMonthEs
+import mx.finanzas.pareja.domain.MonthSummary
+import mx.finanzas.pareja.domain.formatMonthEs
+import mx.finanzas.pareja.domain.monthSummary
 import mx.finanzas.pareja.domain.formatMxn
 import mx.finanzas.pareja.domain.spendingByCategory
 import mx.finanzas.pareja.ui.AppTheme
@@ -152,6 +154,9 @@ fun TransactionsScreen(
                         ownerName = { memberNames[it] },
                     ))
                 }, modifier = Modifier.padding(start = 12.dp)) { Text("Exportar CSV") }
+                TextButton(onClick = {
+                    shareSummaryImage(context, monthSummary(formatMonthEs(state.year, state.month), state.items, state.categories))
+                }, modifier = Modifier.padding(start = 12.dp)) { Text("Compartir resumen") }
             }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 12.dp),
@@ -431,4 +436,57 @@ private fun shareCsv(context: android.content.Context, year: Int, month: Int, cs
         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     context.startActivity(android.content.Intent.createChooser(send, "Exportar gastos"))
+}
+
+
+private const val SUMMARY_WIDTH = 1080
+private const val SUMMARY_ROW = 96
+private const val SUMMARY_MARGIN = 72f
+
+/** Dibuja el resumen del mes (mismo diseño que la web) y abre el menú de compartir con la imagen PNG. */
+private fun shareSummaryImage(context: android.content.Context, summary: MonthSummary) {
+    val height = 520 + summary.top.size * SUMMARY_ROW
+    val bitmap = android.graphics.Bitmap.createBitmap(SUMMARY_WIDTH, height, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.shader = android.graphics.LinearGradient(
+        0f, 0f, 0f, height.toFloat(), 0xFF0B2A4A.toInt(), 0xFF431B4A.toInt(), android.graphics.Shader.TileMode.CLAMP,
+    )
+    canvas.drawRect(0f, 0f, SUMMARY_WIDTH.toFloat(), height.toFloat(), paint)
+    paint.shader = null
+    paint.color = android.graphics.Color.WHITE
+
+    fun text(value: String, x: Float, y: Float, size: Float, bold: Boolean, alpha: Int = 255, right: Boolean = false) {
+        paint.textSize = size
+        paint.typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+        paint.alpha = alpha
+        paint.textAlign = if (right) android.graphics.Paint.Align.RIGHT else android.graphics.Paint.Align.LEFT
+        canvas.drawText(value, x, y, paint)
+    }
+    text("Gastos de ${summary.title}", SUMMARY_MARGIN, 130f, 44f, bold = true)
+    text(summary.total, SUMMARY_MARGIN, 290f, 120f, bold = true)
+    val pending = if (summary.pendingReview > 0) " · ${summary.pendingReview} por revisar" else ""
+    text("${summary.count} movimientos$pending", SUMMARY_MARGIN, 360f, 38f, bold = false, alpha = 191)
+
+    val barWidth = SUMMARY_WIDTH - 2 * SUMMARY_MARGIN
+    summary.top.forEachIndexed { i, row ->
+        val y = 450f + i * SUMMARY_ROW
+        text(row.label, SUMMARY_MARGIN, y, 40f, bold = true)
+        text("${row.amount} · ${row.pct}%", SUMMARY_WIDTH - SUMMARY_MARGIN, y, 40f, bold = true, right = true)
+        paint.color = 0x2EFFFFFF
+        canvas.drawRect(SUMMARY_MARGIN, y + 16f, SUMMARY_MARGIN + barWidth, y + 28f, paint)
+        paint.color = 0xFF8B7CFF.toInt()
+        canvas.drawRect(SUMMARY_MARGIN, y + 16f, SUMMARY_MARGIN + barWidth * row.pct / 100f, y + 28f, paint)
+        paint.color = android.graphics.Color.WHITE
+    }
+
+    val file = java.io.File(context.cacheDir, "exports").apply { mkdirs() }.resolve("resumen.png")
+    file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(android.content.Intent.createChooser(send, "Compartir resumen"))
 }

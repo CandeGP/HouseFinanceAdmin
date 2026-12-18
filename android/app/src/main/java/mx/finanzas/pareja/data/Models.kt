@@ -153,6 +153,8 @@ data class Transaction(
     val status: TxStatus = TxStatus.CONFIRMED,
     /** Texto original de la notificación capturada ("comercio | monto"); null en cobros manuales. */
     @SerialName("capture_raw") val captureRaw: String? = null,
+    /** Ruta de la foto del ticket en el bucket `evidence`; null si no tiene. */
+    @SerialName("evidence_path") val evidencePath: String? = null,
 )
 
 @Serializable
@@ -168,6 +170,7 @@ data class NewTransaction(
     val installments: Int? = null,
     @SerialName("installment_number") val installmentNumber: Int? = null,
     val notes: String? = null,
+    @SerialName("evidence_path") val evidencePath: String? = null,
 )
 
 /**
@@ -185,6 +188,8 @@ data class TransactionPatch(
     val installments: Int?,
     @SerialName("installment_number") val installmentNumber: Int?,
     val notes: String?,
+    /** Siempre se envía: el formulario conserva la ruta existente o la cambia, nunca la borra sin querer. */
+    @SerialName("evidence_path") val evidencePath: String?,
 )
 
 /** Resultado de la RPC `ingest_capture`. */
