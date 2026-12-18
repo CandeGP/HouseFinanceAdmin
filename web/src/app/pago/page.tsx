@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
 import { Card, fieldClass, primaryButton } from "@/components/ui";
+import { DatePickerField } from "@/components/DatePickerField";
 import { todayIso } from "@/lib/format";
 import {
   distinctPayees, evidencePath, EVIDENCE_TYPES, MAX_EVIDENCE_BYTES, validatePayment,
@@ -228,8 +229,7 @@ function Pago({ id }: { id: string | null }) {
 
         <p className={label}>FECHA Y HORA</p>
         <div className="grid grid-cols-[1fr_auto] gap-2">
-          <input className={`${fieldClass} min-w-0 appearance-none`} type="date" aria-label="Fecha" value={draft.date}
-            onChange={(e) => set({ date: e.target.value })} />
+          <div className="min-w-0 flex-1"><DatePickerField value={draft.date} max={todayIso()} onChange={(date) => set({ date })} /></div>
           <input className={`${fieldClass} w-32 appearance-none`} type="time" aria-label="Hora" value={draft.time}
             onChange={(e) => set({ time: e.target.value })} />
         </div>

@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
 import { BackLabel, Card, EditLabel, fieldClass, primaryButton } from "@/components/ui";
+import { DatePickerField } from "@/components/DatePickerField";
 import { paidInstant, splitPayment, type Destination } from "@/lib/card";
 import { dayLabel, mxn, todayIso } from "@/lib/format";
 import type { PaymentMethod } from "@/lib/payments";
@@ -159,8 +160,7 @@ function Pagar({ cardId }: { cardId: string | null }) {
       <form onSubmit={save} noValidate>
         <fieldset disabled={busy} className="mt-3 flex min-w-0 flex-col gap-2">
           <p className="font-bold">{editing ? "Editar pago" : "Registrar pago"}</p>
-          <input className={`${fieldClass} min-w-0 appearance-none`} type="date" aria-label="Fecha del pago" max={todayIso()}
-            value={draft.date} onChange={(e) => set({ date: e.target.value })} />
+          <DatePickerField label="Fecha del pago" value={draft.date} max={todayIso()} onChange={(date) => set({ date })} />
           <input className={fieldClass} inputMode="decimal" aria-label="Monto pagado" placeholder="Monto pagado (MXN)"
             value={draft.amountText} onChange={(e) => set({ amountText: e.target.value })} />
           {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}

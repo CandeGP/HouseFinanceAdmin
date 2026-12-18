@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
 import { Bar, Card, fieldClass, PageTitle, primaryButton } from "@/components/ui";
+import { DatePickerField } from "@/components/DatePickerField";
 import { setAside, validateGoal, type Goal } from "@/lib/goals";
 import { dayLabel, mxn, todayIso } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
@@ -72,7 +73,7 @@ export default function Metas() {
       <form onSubmit={create} noValidate className="flex flex-col gap-2">
         <input className={fieldClass} aria-label="Nombre de la meta" placeholder="Meta (ej. Vacaciones)" value={name} onChange={(e) => setName(e.target.value)} />
         <input className={fieldClass} inputMode="decimal" aria-label="Cuánto quieres juntar" placeholder="Cuánto quieres juntar" value={target} onChange={(e) => setTarget(e.target.value)} />
-        <input className={fieldClass} type="date" aria-label="Para cuándo" min={today} value={due} onChange={(e) => setDue(e.target.value)} />
+        <DatePickerField label="Para cuándo" empty="Elegir fecha" value={due} min={today} onChange={setDue} />
         <button className={primaryButton}>Crear meta</button>
       </form>
 

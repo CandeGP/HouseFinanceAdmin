@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
 import { Card, EditLabel, fieldClass, PageTitle, primaryButton } from "@/components/ui";
+import { DatePickerField } from "@/components/DatePickerField";
 import { dayLabel, mxn, todayIso } from "@/lib/format";
 import {
   ageLabel, filterFriends, friends, loanTotals, loanViews, reminderText, settlementPlan, validateLoan, validateRepayment,
@@ -307,7 +308,7 @@ function LoanForm({ form, people, partner, ids, write, error, close }: {
               </>
             ) : <p className="text-muted">Faltan {mxn(remaining)} de {mxn(form.view.loan.amount)}.</p>}
             <input className={fieldClass} inputMode="decimal" aria-label="Monto" placeholder="Monto (MXN)" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            <input className={`${fieldClass} min-w-0 appearance-none`} type="date" aria-label="Fecha" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} />
+            <DatePickerField value={date} max={todayIso()} onChange={setDate} />
             <div className="grid grid-cols-2 gap-2">
               {(["transfer", "cash"] as const).map((m) => (
                 <button type="button" key={m} aria-pressed={method === m} className={chip(method === m)} onClick={() => setMethod(m)}>{methodName(m)}</button>

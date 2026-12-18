@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
 import { Card, fieldClass, primaryButton } from "@/components/ui";
+import { DatePickerField } from "@/components/DatePickerField";
 import { cardAccent, cardLabel } from "@/lib/cards";
 import { todayIso } from "@/lib/format";
 import { queueExpense } from "@/lib/offline";
@@ -215,8 +216,7 @@ function Gasto({ id }: { id: string | null }) {
         {note ? <p className="mt-1 text-sm text-muted">{note}</p> : null}
 
         <p className={label}>FECHA</p>
-        <input className={`${fieldClass} min-w-0 appearance-none`} type="date" aria-label="Fecha" value={draft.date}
-          onChange={(e) => set({ date: e.target.value })} />
+        <DatePickerField value={draft.date} max={todayIso()} onChange={(date) => set({ date })} />
         {problem("date")}
 
         <p className={label}>CATEGORÍA</p>
