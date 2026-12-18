@@ -22,22 +22,35 @@ const RIGHT = [
   { href: "/cuenta", label: "Cuenta", icon: ICONS.cuenta },
 ];
 
-// Lo que en Android sale al mantener el «+»; en la web un toque abre el menú (iPhone usa esa pulsación para lo suyo).
+// Lo que en Android sale al mantener el «+», en arco y con sus colores; en la web un toque abre el menú (iPhone usa esa pulsación para lo suyo).
 const ADD = [
-  { href: "/gasto", label: "Nuevo gasto" },
-  { href: "/gasto#ticket", label: "Escanear ticket" },
-  { href: "/tarjetas", label: "Pago de tarjeta" },
-  { href: "/pago", label: "Efectivo o transf." },
-  { href: "/prestamos?new=loan", label: "Prestar a alguien" },
-  { href: "/prestamos?new=split", label: "Dividir cobro" },
+  { href: "/gasto", label: "Nuevo gasto", colors: ["#8B7CFF", "#FF6FA8"], icon: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4" },
+  { href: "/tarjetas", label: "Pago de tarjeta", colors: ["#3DD6D0", "#4F8CFF"], icon: ICONS.tarjetas },
+  { href: "/pago", label: "Efectivo o transf.", colors: ["#FFB547", "#FF6FA8"], icon: "M3 7h18v10H3zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 10v.01M18 14v.01" },
+  { href: "/gasto#ticket", label: "Escanear ticket", colors: ["#4ADE80", "#3DD6D0"], icon: "M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" },
+  { href: "/prestamos?new=loan", label: "Prestar a alguien", colors: ["#8B7CFF", "#5B8CFF"], icon: "M3 9l9-5 9 5M5 9v9M9 9v9M15 9v9M19 9v9M3 20h18" },
+  { href: "/prestamos?new=split", label: "Dividir cobro", colors: ["#FF6FA8", "#8B7CFF"], icon: "M12 20v-8M12 12L6 5M12 12l6-5M6 5v4M6 5h4M18 7v-4M18 3h-4" },
 ];
 
-const PLUS = "-mt-8 grid size-16 shrink-0 place-items-center rounded-full border-4 border-dock text-3xl font-semibold text-on-accent shadow-btn [background:var(--accent-grad)]";
+// Radios escalonados (simétricos) para que la etiqueta de una opción no tape a su vecina.
+const ARC_RADII: Record<number, number[]> = { 6: [165, 120, 185, 185, 120, 165], 5: [165, 120, 185, 120, 165] };
+const ARC_START = 165;
+const ARC_END = 15;
+const PLUS = "absolute left-1/2 top-0 z-10 grid size-[68px] -translate-x-1/2 -translate-y-[22px] place-items-center rounded-full border-4 border-dock text-3xl font-semibold text-on-accent shadow-btn";
 
-/** Barra flotante inferior (solo en pantallas angostas). */
+/** Posición (desde el centro del «+») de la opción [index] de [count], repartidas en arco hacia arriba. */
+function arcOffset(index: number, count: number) {
+  const angle = ((ARC_START - ((ARC_START - ARC_END) / (count - 1)) * index) * Math.PI) / 180;
+  const radius = ARC_RADII[count][index];
+  return { x: Math.round(radius * Math.cos(angle)), y: -Math.round(radius * Math.sin(angle)) };
+}
+
+/** Barra flotante inferior (solo en pantallas angostas). El «+» queda justo al centro, sobre el borde de la barra. */
 export function Dock({ solo }: { solo: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const cash = pathname === "/efectivo";
+  const actions = ADD.filter((a) => !solo || a.label !== "Dividir cobro");
   const tab = (item: (typeof LEFT)[number]) => {
     const active =
       pathname === item.href ||
@@ -45,7 +58,7 @@ export function Dock({ solo }: { solo: boolean }) {
       (item.href === "/cuenta" && pathname.startsWith("/cuenta/"));
     return (
       <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}
-        className={`flex min-w-16 flex-col items-center gap-1 py-2 text-[11px] font-semibold ${active ? "text-accent" : "text-muted"}`}>
+        className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? "text-accent" : "text-muted"}`}>
         <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d={item.icon} />
         </svg>
@@ -55,29 +68,42 @@ export function Dock({ solo }: { solo: boolean }) {
   };
 
   return (
-    <nav className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-20 flex h-16 items-center justify-around rounded-[30px] border border-line bg-dock backdrop-blur md:hidden">
-      {LEFT.map(tab)}
-      {/* En Efectivo el «+» registra un pago directo. */}
-      {pathname === "/efectivo" ? (
-        <Link href="/pago" aria-label="Nuevo pago" className={PLUS}>+</Link>
-      ) : (
-        <button type="button" aria-label="Agregar" aria-expanded={open} className={PLUS} onClick={() => setOpen(!open)}>+</button>
-      )}
-      {open && pathname !== "/efectivo" ? (
-        <>
-          {/* El desenfoque de la barra crea su propio bloque: el fondo se estira hacia arriba desde ella. */}
-          <button type="button" aria-label="Cerrar menú" className="absolute -inset-x-3 bottom-full h-dvh" onClick={() => setOpen(false)} />
-          <ul className="absolute inset-x-6 bottom-full mb-10 overflow-hidden rounded-3xl border border-line bg-card-solid shadow-card">
-            {ADD.filter((a) => !solo || a.label !== "Dividir cobro").map((a) => (
-              <li key={a.href} className="border-b border-line last:border-0">
-                <Link href={a.href} className="block px-5 py-3.5 font-semibold" onClick={() => setOpen(false)}>{a.label}</Link>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {RIGHT.map(tab)}
-    </nav>
+    <>
+      {open && !cash ? <button type="button" aria-label="Cerrar menú" className="fixed inset-0 z-20 bg-[#080618]/80 md:hidden" onClick={() => setOpen(false)} /> : null}
+      <nav className="fixed inset-x-[18px] bottom-[calc(env(safe-area-inset-bottom)+12px)] z-30 grid h-[72px] grid-cols-[1fr_1fr_68px_1fr_1fr] items-stretch rounded-[30px] border border-line bg-dock backdrop-blur md:hidden">
+        {LEFT.map(tab)}
+        <div aria-hidden />
+        {/* En Efectivo el «+» registra un pago directo. */}
+        {cash ? (
+          <Link href="/pago" aria-label="Nuevo pago" className={`${PLUS} [background:var(--accent-grad)]`}>+</Link>
+        ) : (
+          <button type="button" aria-label={open ? "Cerrar" : "Agregar"} aria-expanded={open} onClick={() => setOpen(!open)}
+            className={`${PLUS} ${open ? "bg-[#1A1442] text-white" : "[background:var(--accent-grad)]"}`}>
+            {open ? "×" : "+"}
+          </button>
+        )}
+        {open && !cash ? (
+          <div className="absolute left-1/2 top-0 size-0">
+            {actions.map((a, index) => {
+              const { x, y } = arcOffset(index, actions.length);
+              return (
+                <Link key={a.href} href={a.href} onClick={() => setOpen(false)}
+                  className="absolute z-10 flex w-[68px] flex-col items-center"
+                  style={{ transform: `translate(calc(-50% + ${x}px), calc(-100% + ${y + 12 + 29}px))` }}>
+                  <span className="mb-1 text-center text-[11px] font-bold leading-tight text-white">{a.label}</span>
+                  <span className="grid size-[58px] place-items-center rounded-full shadow-btn" style={{ background: `linear-gradient(135deg, ${a.colors[0]}, ${a.colors[1]})` }}>
+                    <svg viewBox="0 0 24 24" className="size-[26px]" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path d={a.icon} />
+                    </svg>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        ) : null}
+        {RIGHT.map(tab)}
+      </nav>
+    </>
   );
 }
 

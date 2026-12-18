@@ -17,7 +17,7 @@ export default function Meses() {
   const cardOf = (id: string) => finance.cards.find((c) => c.id === id);
 
   return (
-    <>
+    <div className="mx-auto max-w-2xl">
       <PageTitle title="Gastos" />
       <GastosTabs />
 
@@ -76,6 +76,6 @@ export default function Meses() {
           </Card>
         ) : null}
       </section>
-    </>
+    </div>
   );
 }

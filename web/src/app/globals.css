@@ -86,6 +86,11 @@
   --shadow-btn: var(--sh-btn);
 }
 
+/* Reserva el espacio de la barra de scroll: sin esto el contenido se corre al pasar de una pantalla corta a una larga. */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   min-height: 100dvh;
   background: var(--canvas);
