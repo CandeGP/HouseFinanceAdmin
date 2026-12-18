@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useFinance } from "@/components/Shell";
 import { BackLabel, Bar, Card, EditLabel, fieldClass, primaryButton, Stat } from "@/components/ui";
 import { CardVisual } from "@/components/WalletStack";
 import { dayLabel, mxn, payLabel, todayIso } from "@/lib/format";
 import { balanceMessage, compareBalance, debtTotal, dueLine, nextPayment, parseBankBalance } from "@/lib/plan";
 import { supabase } from "@/lib/supabase";
+
+const PAYMENTS_SHOWN = 50;
+const TAB_LABELS = { mov: "Movimientos", pagos: "Pagos", ajustes: "Ajustes" } as const;
+const PAY_METHODS: Record<string, string> = { cash: "Efectivo", transfer: "Transferencia", card: "Tarjeta", spei: "SPEI" };
+type PaymentRow = { id: string; amount: number; paid_at: string; method: string };
 
 export default function DetallePage() {
   return (
@@ -26,6 +31,15 @@ function Detalle() {
   const [bank, setBank] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<"mov" | "pagos" | "ajustes">("mov");
+  const [payments, setPayments] = useState<PaymentRow[] | null>(null);
+  const cardId = card?.id;
+  useEffect(() => {
+    if (!cardId || tab !== "pagos") return;
+    supabase.from("card_payments").select("id,amount,paid_at,method").eq("card_id", cardId)
+      .order("paid_at", { ascending: false }).limit(PAYMENTS_SHOWN)
+      .then(({ data }) => setPayments((data ?? []) as PaymentRow[]));
+  }, [cardId, tab]);
   if (!card) return <p className="text-muted">No se encontró la tarjeta.</p>;
 
   const mine = card.owner_id === uid;
@@ -81,6 +95,26 @@ function Detalle() {
         {card.frozen ? <p className="mt-2 text-sm text-muted">Congelada: no se ofrece al registrar gastos.</p> : null}
       </Card>
 
+      {mine && !debit ? (
+        <>
+          <div className="mt-3 flex gap-2">
+            {finance.payStatus[card.id] ? <Link href={`/pagar?card=${card.id}`} className={`${primaryButton} flex-1 text-center`}>Pagar tarjeta</Link> : null}
+            <Link href="/estado" className="flex-1 rounded-full border border-line bg-card py-3 text-center font-semibold">Subir estado</Link>
+          </div>
+        </>
+      ) : null}
+
+      <div role="tablist" aria-label="Secciones de la tarjeta" className="mt-4 grid grid-cols-3 rounded-full border border-line bg-card p-1">
+        {(["mov", "pagos", "ajustes"] as const).map((key) => (
+          <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => setTab(key)}
+            className={`min-h-10 rounded-full text-sm font-semibold ${tab === key ? "bg-accent text-on-accent" : "text-muted"}`}>
+            {TAB_LABELS[key]}
+          </button>
+        ))}
+      </div>
+
+      {tab === "mov" ? (
+        <>
       {estimate ? (
         <Card className="mt-3 !p-4">
           {finance.payStatus[card.id] ? (
@@ -109,6 +143,43 @@ function Detalle() {
         </Card>
       ) : null}
 
+          <div className="mt-3">
+      {movements.length === 0 ? <p className="text-muted">Sin movimientos en los últimos meses.</p> : null}
+      <div className="flex flex-col gap-2">
+        {movements.map((t) => (
+          <Link key={t.id} href={`/gasto?id=${t.id}`}>
+            <Card className="flex items-center justify-between gap-3 !p-3.5">
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{t.merchant}</span>
+                <span className="block text-xs text-muted">{dayLabel(t.occurred_at.slice(0, 10))}</span>
+              </span>
+              <span className="shrink-0 font-semibold">{mxn(t.amount)}</span>
+            </Card>
+          </Link>
+        ))}
+      </div>
+          </div>
+        </>
+      ) : null}
+
+      {tab === "pagos" ? (
+        <div className="mt-3 flex flex-col gap-2">
+          {payments === null ? <p className="text-muted">Cargando…</p> : null}
+          {payments?.length === 0 ? <p className="text-muted">Aún no hay pagos registrados a esta tarjeta.</p> : null}
+          {payments?.map((pay) => (
+            <Card key={pay.id} className="flex items-center justify-between gap-3 !p-3.5">
+              <span>
+                <span className="block font-semibold">{dayLabel(pay.paid_at.slice(0, 10))}</span>
+                <span className="block text-xs text-muted">{PAY_METHODS[pay.method] ?? pay.method}</span>
+              </span>
+              <span className="font-semibold">{mxn(pay.amount)}</span>
+            </Card>
+          ))}
+        </div>
+      ) : null}
+
+      {tab === "ajustes" ? (
+        <>
       {card.monthly_budget !== null ? (
         <Card className="mt-3 !p-4">
           {(() => {
@@ -132,10 +203,6 @@ function Detalle() {
 
       {mine && !debit ? (
         <>
-          <div className="mt-3 flex gap-2">
-            {finance.payStatus[card.id] ? <Link href={`/pagar?card=${card.id}`} className={`${primaryButton} flex-1 text-center`}>Pagar tarjeta</Link> : null}
-            <Link href="/estado" className="flex-1 rounded-full border border-line bg-card py-3 text-center font-semibold">Subir estado</Link>
-          </div>
           <Card className="mt-3 !p-4">
             {check ? (
               <p className="text-sm">
@@ -156,21 +223,8 @@ function Detalle() {
         </>
       ) : null}
 
-      <h2 className="mb-2 mt-6 text-xs font-bold tracking-[0.08em] text-muted">MOVIMIENTOS</h2>
-      {movements.length === 0 ? <p className="text-muted">Sin movimientos en los últimos meses.</p> : null}
-      <div className="flex flex-col gap-2">
-        {movements.map((t) => (
-          <Link key={t.id} href={`/gasto?id=${t.id}`}>
-            <Card className="flex items-center justify-between gap-3 !p-3.5">
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{t.merchant}</span>
-                <span className="block text-xs text-muted">{dayLabel(t.occurred_at.slice(0, 10))}</span>
-              </span>
-              <span className="shrink-0 font-semibold">{mxn(t.amount)}</span>
-            </Card>
-          </Link>
-        ))}
-      </div>
+        </>
+      ) : null}
     </div>
   );
 }
