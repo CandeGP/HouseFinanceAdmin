@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { GastosTabs } from "@/components/Dock";
-import { useFinance } from "@/components/Shell";
+import { ScopeToggle, useFinance } from "@/components/Shell";
 import { Bar, Card, Glyph, IconTile, MonthCard, PageTitle, Tag, fieldClass } from "@/components/ui";
 import { cardLabel } from "@/lib/cards";
 import { downloadCsv, toCsv } from "@/lib/csv";
@@ -18,7 +18,7 @@ import {
 type Item = Tx & { notes: string | null };
 
 // Mismo círculo turquesa de «Importar estado de cuenta» en Tarjetas.
-const ROUND = "grid size-11 place-items-center rounded-full border border-line bg-card text-[#3DD6D0]";
+const ROUND = "grid size-8 place-items-center rounded-full border border-line bg-card text-[#3DD6D0]";
 
 // Se conserva al ir a editar un gasto y volver.
 let lastView = { month: "", cardId: null as string | null, sort: "date" as TxSort, byCategory: false };
@@ -138,20 +138,21 @@ export default function Gastos() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageTitle title="Gastos" />
+      <PageTitle title="Gastos" actions={
+        <>
+          <Link href="/buscar" aria-label="Buscar en todos los meses" title="Buscar en todos los meses" className={ROUND}>
+            <Glyph d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" className="size-4" />
+          </Link>
+          <button type="button" onClick={exportCsv} disabled={items.length === 0} aria-label="Exportar CSV" title="Exportar CSV" className={`${ROUND} disabled:opacity-40`}>
+            <Glyph d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" className="size-4" />
+          </button>
+          <button type="button" onClick={share} disabled={items.length === 0} aria-label="Compartir resumen" title="Compartir resumen" className={`${ROUND} disabled:opacity-40`}>
+            <Glyph d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" className="size-4" />
+          </button>
+          <ScopeToggle compact className="md:hidden" />
+        </>
+      } />
       <GastosTabs />
-
-      <div className="mb-3 flex justify-end gap-3">
-        <Link href="/buscar" aria-label="Buscar en todos los meses" title="Buscar en todos los meses" className={ROUND}>
-          <Glyph d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" className="size-5" />
-        </Link>
-        <button type="button" onClick={exportCsv} disabled={items.length === 0} aria-label="Exportar CSV" title="Exportar CSV" className={`${ROUND} disabled:opacity-40`}>
-          <Glyph d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" className="size-5" />
-        </button>
-        <button type="button" onClick={share} disabled={items.length === 0} aria-label="Compartir resumen" title="Compartir resumen" className={`${ROUND} disabled:opacity-40`}>
-          <Glyph d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" className="size-5" />
-        </button>
-      </div>
 
       <div className="grid grid-cols-2 gap-2">
         <select className={fieldClass} aria-label="Tarjeta" value={cardId ?? ""} onChange={(e) => change({ cardId: e.target.value || null })}>

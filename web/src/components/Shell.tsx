@@ -23,6 +23,7 @@ interface FinanceContext {
   scope: Scope;
   /** Hogar de una sola persona: sin «Míos | Ambos» ni textos de pareja. */
   solo: boolean;
+  setScope: (scope: Scope) => void;
   reload: () => void;
 }
 
@@ -81,6 +82,29 @@ function Setup() {
 // Pantallas de captura: sin barra inferior ni «Míos | Ambos».
 // Formularios sin barra flotante, como en Android; el detalle de tarjeta sí la conserva.
 const FORMS = ["/gasto", "/pago", "/tarjeta", "/pagar", "/estado"];
+const GASTOS_ROUTES = ["/gastos", "/efectivo", "/meses"];
+
+/** «Míos | Ambos»: lo que ves es solo tuyo o de los dos. Oculto en cuentas de una sola persona. */
+function ScopeToggleView({ scope, onScope, className = "", compact = false }: {
+  scope: Scope; onScope: (scope: Scope) => void; className?: string; compact?: boolean;
+}) {
+  return (
+    <div className={`flex rounded-full bg-mist p-1 text-sm font-semibold ${className}`}>
+      {(["mine", "both"] as const).map((value) => (
+        <button key={value} onClick={() => onScope(value)} aria-pressed={scope === value}
+          className={`rounded-full md:px-3 md:py-1 ${compact ? "px-2.5 py-1.5 text-[13px]" : "px-4 py-2"} ${scope === value ? "bg-card-solid shadow-btn" : "text-muted"}`}>
+          {value === "mine" ? "Míos" : "Ambos"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Para las páginas (dentro del contexto): se oculta en cuentas de una sola persona. */
+export function ScopeToggle(props: { className?: string; compact?: boolean }) {
+  const { scope, setScope, solo } = useFinance();
+  return solo ? null : <ScopeToggleView scope={scope} onScope={setScope} {...props} />;
+}
 
 const LINKS = [
   { href: "/", label: "Resumen" },
@@ -148,14 +172,8 @@ function Workspace({ user, children }: { user: User; children: ReactNode }) {
           ))}
         </div>
         {solo || FORMS.includes(pathname) || pathname.startsWith("/cuenta") ? null : (
-          <div className="flex rounded-full bg-mist p-1 text-sm font-semibold">
-            {(["mine", "both"] as const).map((value) => (
-              <button key={value} onClick={() => setScope(value)} aria-pressed={scope === value}
-                className={`rounded-full px-4 py-2 md:px-3 md:py-1 ${scope === value ? "bg-card-solid shadow-btn" : "text-muted"}`}>
-                {value === "mine" ? "Míos" : "Ambos"}
-              </button>
-            ))}
-          </div>
+          // En Gastos (y sus pestañas) el selector va en la fila del título; aquí solo en escritorio.
+          <ScopeToggleView scope={scope} onScope={setScope} className={GASTOS_ROUTES.includes(pathname) ? "hidden md:flex" : ""} />
         )}
       </nav>
       )}
@@ -178,7 +196,7 @@ function Workspace({ user, children }: { user: User; children: ReactNode }) {
         ) : finance && !household ? (
           <HouseholdSetup user={user} onDone={(created) => { setFirstRun(created); setFinance(null); reload(); }} />
         ) : finance ? (
-          <Ctx.Provider value={{ finance, uid, scope, solo, reload }}>
+          <Ctx.Provider value={{ finance, uid, scope, solo, setScope, reload }}>
             {firstRun ? <FirstRun onFinish={finishTour} /> : toured ? children : <Tour onFinish={finishTour} />}
           </Ctx.Provider>
         ) : (

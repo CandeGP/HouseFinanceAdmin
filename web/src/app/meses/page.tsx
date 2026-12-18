@@ -1,7 +1,7 @@
 "use client";
 
 import { GastosTabs } from "@/components/Dock";
-import { useFinance } from "@/components/Shell";
+import { ScopeToggle, useFinance } from "@/components/Shell";
 import { Card, CardChip, PageTitle, Tag } from "@/components/ui";
 import { cardLabel } from "@/lib/cards";
 import type { MsiInstallment } from "@/lib/data";
@@ -45,7 +45,7 @@ export default function Meses() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageTitle title="Gastos" />
+      <PageTitle title="Gastos" actions={<ScopeToggle compact className="md:hidden" />} />
       <GastosTabs />
 
       <Card className="!p-5">

@@ -89,11 +89,16 @@ export function Bar({ pct }: { pct: number }) {
   );
 }
 
-export function PageTitle({ title, subtitle, back }: { title: string; subtitle?: string; back?: { href: string; label: string } }) {
+export function PageTitle({ title, subtitle, back, actions }: {
+  title: string; subtitle?: string; back?: { href: string; label: string }; actions?: ReactNode;
+}) {
   return (
     <header className="mb-5 md:mb-8">
       {back ? <Link href={back.href} className="mb-2 inline-flex min-h-11 items-center font-semibold text-accent"><BackLabel>{back.label}</BackLabel></Link> : null}
-      <h1 className="text-[clamp(32px,7vw,100px)] font-bold leading-[0.95] tracking-[-0.05em] [word-spacing:0.08em]">{title}</h1>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-[clamp(32px,7vw,100px)] font-bold leading-[0.95] tracking-[-0.05em] [word-spacing:0.08em]">{title}</h1>
+        {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
+      </div>
       {subtitle ? <p className="mt-4 max-w-xl text-lg text-muted">{subtitle}</p> : null}
     </header>
   );

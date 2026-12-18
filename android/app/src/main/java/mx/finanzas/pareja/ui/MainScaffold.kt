@@ -3,6 +3,9 @@ package mx.finanzas.pareja.ui
 import androidx.compose.foundation.layout.Box
 import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -92,6 +95,7 @@ import mx.finanzas.pareja.ui.statements.StatementImportViewModel
 import mx.finanzas.pareja.ui.transactions.TransactionFormScreen
 import mx.finanzas.pareja.ui.transactions.TransactionFormViewModel
 import mx.finanzas.pareja.ui.transactions.TransactionsScreen
+import mx.finanzas.pareja.ui.transactions.TransactionsHeaderActions
 import mx.finanzas.pareja.ui.transactions.TransactionsViewModel
 
 private val MEXICO_CITY = TimeZone.of("America/Mexico_City")
@@ -219,12 +223,18 @@ fun MainScaffold(
                 }
                 composable(ROUTE_TRANSACTIONS) {
                     var tab by rememberSaveable { mutableIntStateOf(0) }
+                    val txVm: TransactionsViewModel = viewModel(
+                        factory = viewModelFactory { TransactionsViewModel(repo, userId, today()) },
+                    )
                     Column(Modifier.fillMaxSize()) {
-                        Text(
-                            "Gastos",
-                            style = MaterialTheme.typography.headlineMedium,
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp),
-                        )
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Gastos", style = MaterialTheme.typography.headlineMedium)
+                            if (tab == 0) TransactionsHeaderActions(txVm, names) { nav.navigate("search") }
+                        }
                         PillTabs(
                             labels = listOf("Movimientos", "Efectivo", "A meses"),
                             selected = tab,
@@ -233,16 +243,12 @@ fun MainScaffold(
                         )
                         when (tab) {
                             0 -> {
-                                val vm: TransactionsViewModel = viewModel(
-                                    factory = viewModelFactory { TransactionsViewModel(repo, userId, today()) },
-                                )
                                 TransactionsScreen(
-                                    vm = vm,
+                                    vm = txVm,
                                     userId = userId,
                                     memberNames = names,
                                     refreshKey = refreshKey,
                                     onEdit = { id -> nav.navigate("tx_form?id=$id") },
-                                    onSearch = { nav.navigate("search") },
                                 )
                             }
                             1 -> {

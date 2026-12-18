@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { GastosTabs } from "@/components/Dock";
-import { useFinance } from "@/components/Shell";
+import { ScopeToggle, useFinance } from "@/components/Shell";
 import { Card, MonthCard, PageTitle, primaryButton } from "@/components/ui";
 import { currentMonth, dayLabel, mxn, shiftMonth } from "@/lib/format";
 import type { PaymentMethod } from "@/lib/payments";
@@ -61,7 +61,7 @@ export default function Efectivo() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageTitle title="Gastos" />
+      <PageTitle title="Gastos" actions={<ScopeToggle compact className="md:hidden" />} />
       <GastosTabs />
       <MonthCard month={month} total={items.reduce((sum, p) => sum + p.amount, 0)}
         hint={`${items.length} pagos${missing ? ` · ${missing} sin comprobante` : ""}`}

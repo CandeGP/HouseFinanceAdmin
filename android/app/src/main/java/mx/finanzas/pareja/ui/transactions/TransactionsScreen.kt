@@ -113,7 +113,6 @@ fun TransactionsScreen(
     memberNames: Map<String, String>,
     refreshKey: Int,
     onEdit: (String) -> Unit,
-    onSearch: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(refreshKey) { if (refreshKey > 0) vm.load() }
@@ -131,29 +130,7 @@ fun TransactionsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            val context = LocalContext.current
-            val hasItems = state.items.isNotEmpty()
-            // Mismos círculos que «Importar estado de cuenta» en Tarjetas.
-            Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-            ) {
-                RoundAction(Icons.Outlined.Search, "Buscar en todos los meses", true, onSearch)
-                RoundAction(Icons.Outlined.FileDownload, "Exportar CSV", hasItems) {
-                    shareCsv(context, state.year, state.month, transactionsCsv(
-                        state.items,
-                        cardName = { cardsById[it]?.name },
-                        categoryName = { categoryNames[it] },
-                        ownerName = { memberNames[it] },
-                    ))
-                }
-                RoundAction(Icons.Outlined.Share, "Compartir resumen", hasItems) {
-                    shareSummaryImage(context, monthSummary(formatMonthEs(state.year, state.month), state.items, state.categories))
-                }
-            }
             FilterRow(
-                scope = state.scope,
-                onScope = vm::setScope,
                 cards = state.cards.filter { !it.archived && (state.scope == Scope.BOTH || it.ownerId == userId) },
                 cardFilter = state.cardFilter,
                 sort = state.sort,
@@ -256,8 +233,6 @@ private val SCOPE_TOGGLE_HEIGHT = 44.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterRow(
-    scope: Scope,
-    onScope: (Scope) -> Unit,
     cards: List<CardModel>,
     cardFilter: String?,
     sort: TxSort,
@@ -273,7 +248,6 @@ private fun FilterRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (!LocalSolo.current) ScopeToggle(scope, onScope)
         if (showListFilters) {
             Box(Modifier.height(SCOPE_TOGGLE_HEIGHT), contentAlignment = Alignment.CenterStart) {
                 FilterPill(cards.firstOrNull { it.id == cardFilter }?.name ?: "Tarjeta", selected = cardFilter != null, onClick = { cardMenu = true }, dropdown = true)
@@ -502,19 +476,47 @@ private fun shareSummaryImage(context: android.content.Context, summary: MonthSu
     context.startActivity(android.content.Intent.createChooser(send, "Compartir resumen"))
 }
 
-/** Botón redondo de 44 dp con ícono turquesa, el mismo de «Importar estado de cuenta». */
+/**
+ * Lo que va a la derecha del título «Gastos» en Movimientos: buscar, exportar CSV, compartir resumen y Míos/Ambos.
+ * Vive aquí porque necesita los gastos del mes que carga el mismo [TransactionsViewModel] de la lista.
+ */
+@Composable
+internal fun TransactionsHeaderActions(vm: TransactionsViewModel, memberNames: Map<String, String>, onSearch: () -> Unit) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val hasItems = state.items.isNotEmpty()
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        RoundAction(Icons.Outlined.Search, "Buscar en todos los meses", true, onSearch)
+        RoundAction(Icons.Outlined.FileDownload, "Exportar CSV", hasItems) {
+            val cardsById = state.cards.associateBy { it.id }
+            val categoryNames = state.categories.associate { it.id to it.name }
+            shareCsv(context, state.year, state.month, transactionsCsv(
+                state.items,
+                cardName = { cardsById[it]?.name },
+                categoryName = { categoryNames[it] },
+                ownerName = { memberNames[it] },
+            ))
+        }
+        RoundAction(Icons.Outlined.Share, "Compartir resumen", hasItems) {
+            shareSummaryImage(context, monthSummary(formatMonthEs(state.year, state.month), state.items, state.categories))
+        }
+        if (!LocalSolo.current) ScopeToggle(state.scope, vm::setScope)
+    }
+}
+
+/** Botón redondo de 36 dp con ícono turquesa, como «Importar estado de cuenta» en Tarjetas pero más compacto. */
 @Composable
 private fun RoundAction(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(44.dp).alpha(if (enabled) 1f else 0.4f),
+        modifier = Modifier.size(36.dp).alpha(if (enabled) 1f else 0.4f),
         shape = CircleShape,
         color = AppTheme.tokens.glass,
         border = BorderStroke(1.dp, AppTheme.tokens.glassBorder),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = description, tint = AppTheme.tokens.chart[3], modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = description, tint = AppTheme.tokens.chart[3], modifier = Modifier.size(18.dp))
         }
     }
 }
