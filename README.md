@@ -211,7 +211,7 @@ Authentication si no quieres confirmar correos.
 
 ## Estado
 
-Publicado: app Android 1.24.0 (con foto del ticket, resumen compartible y gastos sin conexión; desde la 1.23.0 trae "Puedes gastar hoy" y CSV; desde la 1.22.0 incluye metas de ahorro, búsqueda global y el aviso que sugiere abonar un
+Publicado: app Android 1.25.0 (con Gastos de encabezado que se esconde al hacer scroll, buscador con recientes e ideas y acciones junto al título; desde la 1.24.0 trae foto del ticket, resumen compartible y gastos sin conexión; desde la 1.23.0 trae "Puedes gastar hoy" y CSV; desde la 1.22.0 incluye metas de ahorro, búsqueda global y el aviso que sugiere abonar un
 préstamo cuando recibes una transferencia de quien te debe; los patrones de esa detección son genéricos y
 faltan notificaciones reales de bancos para afinarlos) y la web/PWA con las funciones de arriba.
 
