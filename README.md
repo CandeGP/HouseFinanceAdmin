@@ -211,16 +211,15 @@ Authentication si no quieres confirmar correos.
 
 ## Estado
 
-Publicado: app Android 1.23.0 (con "Puedes gastar hoy" y CSV; desde la 1.22.0 incluye metas de ahorro, búsqueda global y el aviso que sugiere abonar un
+Publicado: app Android 1.24.0 (con foto del ticket, resumen compartible y gastos sin conexión; desde la 1.23.0 trae "Puedes gastar hoy" y CSV; desde la 1.22.0 incluye metas de ahorro, búsqueda global y el aviso que sugiere abonar un
 préstamo cuando recibes una transferencia de quien te debe; los patrones de esa detección son genéricos y
 faltan notificaciones reales de bancos para afinarlos) y la web/PWA con las funciones de arriba.
 
-En el código y aún sin publicar como APK: foto del ticket, resumen compartible y gastos sin conexión en Android
-(la versión 1.23.0 publicada no los trae). La web ya trae el rediseño de Nuevo gasto, selector de fecha, tarjeta
+La web ya trae el rediseño de Nuevo gasto, selector de fecha, tarjeta
 visual, Detalle con pestañas, Editar tarjeta y gráfica de A meses.
 
 Pendiente:
-- Publicar la próxima versión de Android y mostrar en la app cuántos gastos esperan red.
+- Mostrar en la app Android cuántos gastos esperan red.
 - Capturas de la app Android con datos de demostración (hace falta un proyecto de Supabase de demostración).
 - Modos de cuenta Familia / Solo / Solo y amigos: ver [docs/modos-de-cuenta.md](docs/modos-de-cuenta.md).
 - Probar la PWA en un iPhone real (instalación, Face ID, compartir) y después añadir notificaciones Web Push.
