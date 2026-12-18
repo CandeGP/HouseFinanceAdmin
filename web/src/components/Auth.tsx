@@ -10,7 +10,7 @@ import { fieldClass, primaryButton } from "./ui";
 /** CÃ³digo validado antes de crear la cuenta; el alta del hogar lo recupera si hubo que confirmar el correo. */
 export const INVITE_KEY = "invite_code";
 const WELCOME_KEY = "welcome_seen";
-// Con client id se usa el botón de Google (muestra el nombre de la app); sin él, el flujo por redirección.
+// Con client id se usa el botÃ³n de Google (muestra el nombre de la app); sin Ã©l, el flujo por redirecciÃ³n.
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
 export function Centered({ children }: { children: ReactNode }) {
