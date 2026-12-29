@@ -234,4 +234,14 @@ class StatementParserTest {
         assertNotNull(parseStatement(bbva))
         assertEquals(3, parseStatement(bbva)!!.movements.size)
     }
+
+    @Test
+    fun `BBVA no se confunde con Plata y toma la fecha limite escrita arriba de su etiqueta`() {
+        val summary = parseStatement(
+            "Fecha de corte: 04-oct-2026\n1 lunes, 26-oct-2026\nFecha límite de pago:\n" +
+                "BBVA MEXICO, S.A.\nPlata (Banco Plata) https://bancoplata.mx/es",
+        )!!.summary
+        assertEquals("BBVA", summary.bank)
+        assertEquals(LocalDate(2026, 10, 26), summary.dueDate)
+    }
 }

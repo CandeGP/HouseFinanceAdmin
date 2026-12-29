@@ -79,6 +79,8 @@ private fun money(s: String): Double? = s.replace("$", "").replace(",", "").trim
 
 private fun detectBank(text: String): String? = when {
     text.contains("RappiCard", ignoreCase = true) -> "Rappi"
+    // El estado de BBVA compara tarjetas y menciona "bancoplata": su razón social manda.
+    Regex("BBVA M[eé]xico", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "BBVA"
     text.contains("Plata Card", ignoreCase = true) || text.contains("bancoplata", ignoreCase = true) -> "Plata"
     text.contains("BBVA", ignoreCase = true) -> "BBVA"
     Regex("""Tarjeta de Cr[eé]dito Nu\b""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> "Nu"
@@ -96,6 +98,11 @@ private const val L_LIKE = """[lI|1]"""
 
 private fun findDate(text: String, labelPattern: String): LocalDate? =
     Regex("(?:$labelPattern)\\W*$FOOTNOTE\\W*(?:[A-Za-zÁÉÍÓÚáéíóú]+,\\s*)?($DATE_SRC)", RegexOption.IGNORE_CASE)
+        .find(text)?.groupValues?.get(1)?.let(::parseStatementDate)
+
+// En BBVA la fecha puede quedar un renglón arriba de su etiqueta.
+private fun findDateAbove(text: String, labelPattern: String): LocalDate? =
+    Regex("($DATE_SRC)[ \\t]*\\r?\\n[ \\t]*$labelPattern:[ \\t]*$", setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE))
         .find(text)?.groupValues?.get(1)?.let(::parseStatementDate)
 
 private fun findMoney(text: String, labelPattern: String): Double? =
@@ -120,7 +127,8 @@ private fun parseSummary(text: String): StatementSummary? {
         periodStart = period?.groupValues?.get(1)?.let(::parseStatementDate),
         periodEnd = period?.groupValues?.get(2)?.let(::parseStatementDate),
         cutoffDate = cutoff,
-        dueDate = findDate(text, """Fecha $L_LIKE[ií]mite de pago"""),
+        dueDate = findDate(text, """Fecha $L_LIKE[ií]mite de pago""")
+            ?: findDateAbove(text, """Fecha $L_LIKE[ií]mite de pago"""),
         creditLimit = findMoney(text, """$L_LIKE[ií]mite de cr[eé]dito"""),
         // Sin ancla de línea: en un escaneo la etiqueta puede venir pegada a otra columna.
         payNoInterest = findMoney(text, """Pago para no generar\s+intereses"""),

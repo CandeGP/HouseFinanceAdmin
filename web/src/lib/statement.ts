@@ -66,6 +66,8 @@ const money = (s: string): number => Number(s.replace(/[$,]/g, "").trim());
 
 function detectBank(text: string): string | null {
   if (/RappiCard/i.test(text)) return "Rappi";
+  // El estado de BBVA compara tarjetas y menciona "bancoplata": su razón social manda.
+  if (/BBVA M[eé]xico/i.test(text)) return "BBVA";
   if (/Plata Card|bancoplata/i.test(text)) return "Plata";
   if (/BBVA/i.test(text)) return "BBVA";
   if (/Tarjeta de Cr[eé]dito Nu\b/i.test(text)) return "Nu";
@@ -80,6 +82,12 @@ const L_LIKE = "[lI|1]";
 
 function findDate(text: string, label: string): string | null {
   const found = new RegExp(`(?:${label})\\W*${FOOTNOTE}\\W*(?:[A-Za-zÁÉÍÓÚáéíóú]+,\\s*)?(${DATE_SRC})`, "i").exec(text);
+  return found ? parseStatementDate(found[1]) : null;
+}
+
+// En BBVA la fecha puede quedar un renglón arriba de su etiqueta.
+function findDateAbove(text: string, label: string): string | null {
+  const found = new RegExp(`(${DATE_SRC})[ \\t]*\\r?\\n[ \\t]*${label}:[ \\t]*$`, "im").exec(text);
   return found ? parseStatementDate(found[1]) : null;
 }
 
@@ -104,7 +112,7 @@ function parseSummary(text: string): StatementSummary | null {
     periodStart: period ? parseStatementDate(period[1]) : null,
     periodEnd: period ? parseStatementDate(period[2]) : null,
     cutoffDate,
-    dueDate: findDate(text, `Fecha ${L_LIKE}[ií]mite de pago`),
+    dueDate: findDate(text, `Fecha ${L_LIKE}[ií]mite de pago`) ?? findDateAbove(text, `Fecha ${L_LIKE}[ií]mite de pago`),
     creditLimit: findMoney(text, `${L_LIKE}[ií]mite de cr[eé]dito`),
     payNoInterest: findMoney(text, String.raw`Pago para no generar\s+intereses`),
     minimumPayment: findMoney(text, String.raw`^Pago m[ií]nimo(?!\s*\+)`),

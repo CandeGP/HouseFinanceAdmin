@@ -68,3 +68,12 @@ test("los pagos del estado van al corte anterior y no se duplican", () => {
   assert.equal(detectCardPayments(parsed.movements, [])[0].alreadyRegistered, false);
   assert.equal(detectCardPayments(parsed.movements, [{ amount: 6071.12 }])[0].alreadyRegistered, true);
 });
+
+test("BBVA: no se confunde con Plata y toma la fecha límite escrita arriba de su etiqueta", () => {
+  const s = parseStatement([
+    "Fecha de corte: 04-oct-2026", "1 lunes, 26-oct-2026", "Fecha límite de pago:",
+    "BBVA MEXICO, S.A.", "Plata (Banco Plata) https://bancoplata.mx/es",
+  ].join("\n"))!.summary;
+  assert.equal(s.bank, "BBVA");
+  assert.equal(s.dueDate, "2026-10-26");
+});
