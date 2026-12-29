@@ -95,7 +95,7 @@ export function PageTitle({ title, subtitle, back, actions, compact }: {
   return (
     <header className={compact ? "mb-2" : "mb-5 md:mb-8"}>
       {back ? <Link href={back.href} className="mb-2 inline-flex min-h-11 items-center font-semibold text-accent"><BackLabel>{back.label}</BackLabel></Link> : null}
-      <div className="flex items-center justify-between gap-2">
+      <div className="relative flex items-center justify-between gap-2">
         <h1 className="text-[clamp(32px,7vw,100px)] font-bold leading-[0.95] tracking-[-0.05em] [word-spacing:0.08em]">{title}</h1>
         {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
       </div>

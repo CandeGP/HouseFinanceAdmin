@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertsCard } from "@/components/AlertsCard";
+import { AlertsBell } from "@/components/AlertsBell";
 import { setAside } from "@/lib/goals";
 import { RecurringCard, type Rule } from "@/components/RecurringCard";
-import { useFinance } from "@/components/Shell";
+import { ScopeToggle, useFinance } from "@/components/Shell";
 import { Bar, Card, CardChip, PageTitle, Tag, fieldClass } from "@/components/ui";
 import { dailyAllowance } from "@/lib/allowance";
 import { cardAccent, cardLabel } from "@/lib/cards";
@@ -213,7 +213,7 @@ export default function Resumen() {
 
   return (
     <>
-      <PageTitle title="Resumen" subtitle={solo ? monthLabel(month) : `${monthLabel(month)} · ${scope === "both" ? "los dos" : "solo lo tuyo"}`} />
+      <PageTitle title="Resumen" actions={<><AlertsBell finance={finance} uid={uid} today={today} /><ScopeToggle compact className="md:hidden" /></>} subtitle={solo ? monthLabel(month) : `${monthLabel(month)} · ${scope === "both" ? "los dos" : "solo lo tuyo"}`} />
 
       {pending > 0 ? (
         <Link href="/revisar" className="mb-4 block rounded-2xl border-2 border-accent bg-card p-4 font-semibold">
@@ -251,7 +251,6 @@ export default function Resumen() {
         </Card>
       ) : null}
 
-      <AlertsCard finance={finance} uid={uid} today={today} />
 
       <section className="mt-4"><AllowanceCard income={income} spent={mySpent} committed={myCommitted + reserve} today={today} /></section>
 

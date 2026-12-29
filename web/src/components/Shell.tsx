@@ -82,7 +82,7 @@ function Setup() {
 // Pantallas de captura: sin barra inferior ni «Míos | Ambos».
 // Formularios sin barra flotante, como en Android; el detalle de tarjeta sí la conserva.
 const FORMS = ["/gasto", "/pago", "/tarjeta", "/pagar", "/estado"];
-const GASTOS_ROUTES = ["/gastos", "/efectivo", "/meses"];
+const TITLE_ROW_SCOPE = ["/", "/gastos", "/efectivo", "/meses"];
 
 /** «Míos | Ambos»: lo que ves es solo tuyo o de los dos. Oculto en cuentas de una sola persona. */
 function ScopeToggleView({ scope, onScope, className = "", compact = false }: {
@@ -172,8 +172,8 @@ function Workspace({ user, children }: { user: User; children: ReactNode }) {
           ))}
         </div>
         {solo || FORMS.includes(pathname) || pathname.startsWith("/cuenta") ? null : (
-          // En Gastos (y sus pestañas) el selector va en la fila del título; aquí solo en escritorio.
-          <ScopeToggleView scope={scope} onScope={setScope} className={GASTOS_ROUTES.includes(pathname) ? "hidden md:flex" : ""} />
+          // En Resumen y Gastos (y sus pestañas) el selector va en la fila del título; aquí solo en escritorio.
+          <ScopeToggleView scope={scope} onScope={setScope} className={TITLE_ROW_SCOPE.includes(pathname) ? "hidden md:flex" : ""} />
         )}
       </nav>
       )}
