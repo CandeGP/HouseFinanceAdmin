@@ -34,7 +34,7 @@ const ADD = [
 
 /** Cuánto hay que mantener presionado el «+» para abrir el arco (como el tiempo de pulsación larga de Android). */
 const LONG_PRESS_MS = 400;
-const PLUS = "absolute left-1/2 top-0 z-10 grid size-[68px] -translate-x-1/2 -translate-y-[22px] touch-none select-none place-items-center rounded-full border-4 border-dock text-3xl font-semibold text-on-accent shadow-btn [-webkit-touch-callout:none]";
+const PLUS = "absolute left-1/2 top-0 z-10 grid size-[68px] -translate-x-1/2 -translate-y-[22px] touch-none select-none place-items-center rounded-full border-4 border-dock text-on-accent shadow-btn [-webkit-touch-callout:none]";
 
 /**
  * Barra flotante inferior (solo en pantallas angostas). El «+» queda al centro, sobre el borde de la barra:
@@ -141,7 +141,10 @@ export function Dock({ solo }: { solo: boolean }) {
           aria-haspopup="menu" aria-expanded={open} onClick={onClick} onKeyDown={onKeyDown} onContextMenu={(e) => e.preventDefault()}
           onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}
           className={`${PLUS} ${open ? "bg-[#1A1442] text-white" : "[background:var(--accent-grad)]"}`}>
-          {open ? "×" : "+"}
+          {/* Dibujado y no como texto: la «+» de la tipografía no queda centrada en iOS. Girado 45° es la «×». */}
+          <svg viewBox="0 0 24 24" className={`size-8 ${open ? "rotate-45" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
+            <path d="M12 5v14M5 12h14" />
+          </svg>
         </button>
         {open ? (
           <div className="absolute left-1/2 top-3 size-0">
