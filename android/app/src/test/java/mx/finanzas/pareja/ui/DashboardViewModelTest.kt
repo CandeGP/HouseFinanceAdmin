@@ -6,6 +6,8 @@ import mx.finanzas.pareja.MainDispatcherRule
 import mx.finanzas.pareja.card
 import mx.finanzas.pareja.cycleStatus
 import mx.finanzas.pareja.data.CardPayStatus
+import mx.finanzas.pareja.data.MonthSpend
+import mx.finanzas.pareja.domain.AlertKind
 import mx.finanzas.pareja.estimate
 import mx.finanzas.pareja.tx
 import mx.finanzas.pareja.ui.dashboard.DashboardViewModel
@@ -68,6 +70,27 @@ class DashboardViewModelTest {
 
         vm.setScope(Scope.MINE)
         assertEquals(listOf("Netflix"), vm.state.value.recurring.map { it.merchant })
+    }
+
+    @Test
+    fun `la campana trae el aviso de presupuesto superado`() {
+        repo.cardList = listOf(card("mine-a").copy(monthlyBudget = 100.0))
+        repo.monthSpends["mine-a"] = MonthSpend(monthStart = LocalDate(2026, 10, 1), monthEnd = LocalDate(2026, 10, 31), spent = 150.0, budget = 100.0)
+
+        val alerts = rawVm().state.value.alerts!!
+
+        assertEquals(1, alerts.count { it.kind == AlertKind.BUDGET })
+    }
+
+    @Test
+    fun `puedes gastar hoy empieza oculto y aparece al activarlo`() {
+        val vm = rawVm()
+        assertEquals(false, vm.state.value.showAllowance)
+
+        repo.allowanceShown = true
+        vm.loadPreferences()
+
+        assertEquals(true, vm.state.value.showAllowance)
     }
 
     @Test

@@ -182,6 +182,10 @@ interface FinanceRepository {
     suspend fun monthlyIncome(): Double?
     suspend fun setMonthlyIncome(amount: Double)
 
+    /** Si Resumen muestra «Puedes gastar hoy»; oculto mientras no se active. Va en la cuenta, igual que la web. */
+    suspend fun showAllowance(): Boolean
+    suspend fun setShowAllowance(show: Boolean)
+
     // Metas de ahorro
     suspend fun savingsGoals(): List<SavingsGoal>
     suspend fun addSavingsGoal(goal: NewSavingsGoal)

@@ -1,5 +1,6 @@
 package mx.finanzas.pareja.data
 
+import kotlinx.serialization.json.booleanOrNull
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.providers.Google
@@ -506,6 +507,15 @@ class SupabaseFinanceRepository(private val client: SupabaseClient, private val 
 
     override suspend fun setMonthlyIncome(amount: Double) {
         client.auth.updateUser { data { put("monthly_income", amount) } }
+    }
+
+    override suspend fun showAllowance(): Boolean {
+        client.auth.awaitInitialization()
+        return client.auth.currentUserOrNull()?.userMetadata?.get("show_allowance")?.jsonPrimitive?.booleanOrNull == true
+    }
+
+    override suspend fun setShowAllowance(show: Boolean) {
+        client.auth.updateUser { data { put("show_allowance", show) } }
     }
 
     // ---- Metas de ahorro

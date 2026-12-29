@@ -1,5 +1,6 @@
 package mx.finanzas.pareja.ui
 
+import mx.finanzas.pareja.ui.account.SettingsScreen
 import androidx.compose.foundation.layout.Box
 import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.layout.Column
@@ -108,6 +109,7 @@ private const val ROUTE_LOANS_PATTERN = "loans?new={new}&person={person}"
 private const val ROUTE_CATEGORY_BUDGETS = "category_budgets"
 private const val ROUTE_REPORTS = "reports"
 private const val ROUTE_TUTORIALS = "tutorials"
+private const val ROUTE_SETTINGS = "settings"
 private const val ROUTE_INSTALLMENTS = "installments"
 private const val ROUTE_INBOX = "inbox"
 private const val ROUTE_DUPLICATES = "duplicates"
@@ -367,7 +369,14 @@ fun MainScaffold(
                         onOpenTutorials = { nav.navigate(ROUTE_TUTORIALS) },
                         onOpenFriends = { nav.navigate("friends") },
                         onOpenGoals = { nav.navigate("goals") },
+                        onOpenSettings = { nav.navigate(ROUTE_SETTINGS) },
                     )
+                }
+                composable(ROUTE_SETTINGS) {
+                    val vm: AccountViewModel = viewModel(
+                        factory = viewModelFactory { AccountViewModel(repo, householdId) },
+                    )
+                    SettingsScreen(vm = vm, onBack = { nav.popBackStack() })
                 }
                 composable(ROUTE_TUTORIALS) { TutorialsScreen(onBack = { nav.popBackStack() }) }
                 composable("friends") {

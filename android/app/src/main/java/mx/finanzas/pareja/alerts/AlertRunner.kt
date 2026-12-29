@@ -4,15 +4,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.todayIn
 import mx.finanzas.pareja.FinanzasApp
+import mx.finanzas.pareja.data.FinanceRepository
 import mx.finanzas.pareja.data.cycleStatuses
 import mx.finanzas.pareja.domain.ALERT_REMINDER_DAYS
 import mx.finanzas.pareja.domain.CardCycles
 import mx.finanzas.pareja.domain.CardMonthSpend
 import mx.finanzas.pareja.domain.CategoryMonthSpend
+import mx.finanzas.pareja.domain.CycleAlert
 import mx.finanzas.pareja.domain.buildLoanViews
 import mx.finanzas.pareja.domain.loanReminders
 import mx.finanzas.pareja.domain.budgetAlerts
@@ -37,43 +40,49 @@ object AlertRunner {
         val repo = app.repository
         val userId = repo.currentUserId() ?: return@withLock // sin sesión no hay nada que avisar
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        val cards = repo.cards().filter { !it.archived }
-
-        // Débito no tiene corte ni pago: no genera avisos de ciclo (sí puede tener presupuesto).
-        val cycles = cards.filter { it.ownerId == userId && !it.isDebit }.map { card ->
-            val current = repo.cycleEstimate(card.id, today)
-            // El pago que sigue a un corte reciente vive en el ciclo anterior.
-            val previous = current?.let { repo.cycleEstimate(card.id, it.cycleStart.minus(1, DateTimeUnit.DAY)) }
-            CardCycles(card, current, previous)
-        }
-        val budgets = cards.filter { it.monthlyBudget != null }
-            .map { CardMonthSpend(it, repo.cardMonthSpend(it.id, today)) }
-
-        // Un pago ya cubierto no se avisa: se descartan los avisos de pago de los ciclos liquidados.
-        val settled = repo.cycleStatuses(cards.filter { it.ownerId == userId && !it.isDebit }.map { it.id }, today)
-            .filterValues { it.isSettled }
-            .map { (cardId, status) -> status.dueAlertKey(cardId) }
-            .toSet()
-
-        // Presupuestos por categoría (individuales): el gasto y el presupuesto son de esta persona.
-        val budgetedSpends = repo.categoryMonthSpend(today).filter { it.budget != null }
-        val categorySpends = if (budgetedSpends.isEmpty()) emptyList() else {
-            val categoryById = repo.categories().associateBy { it.id }
-            budgetedSpends.mapNotNull { spend -> categoryById[spend.categoryId]?.let { CategoryMonthSpend(it, spend) } }
-        }
-
-        // Préstamos propios abiertos con 15+ días; si falla la consulta no se tumban los demás avisos.
-        val loanAlerts = runCatching {
-            val mine = repo.loans().filter { it.ownerId == userId }
-            loanReminders(buildLoanViews(mine, repo.loanRepayments()), today)
-        }.getOrDefault(emptyList())
-
-        val pending = (upcomingAlerts(cycles, today).filter { it.daysLeft in ALERT_REMINDER_DAYS } +
-            budgetAlerts(budgets) + budgetWarnings(budgets) + categoryBudgetAlerts(categorySpends) + loanAlerts)
-            .filterNot { it.key in settled }
+        // Cortes y pagos solo se notifican 3 días antes, 1 día antes y el mismo día (lo demás trae daysLeft = 0).
+        val pending = currentAlerts(repo, userId, today).filter { it.daysLeft in ALERT_REMINDER_DAYS }
 
         pending
             .filterNot { AlertPrefs.wasNotified(app, it.reminderKey) }
             .forEach { alert -> if (AlertNotifier.post(app, alert)) AlertPrefs.markNotified(app, alert.reminderKey) }
     }
+}
+
+/** Todo lo que hoy amerita aviso, ya se haya notificado o no: lo usan las notificaciones y la campana del Resumen. */
+suspend fun currentAlerts(repo: FinanceRepository, userId: String, today: LocalDate): List<CycleAlert> {
+    val cards = repo.cards().filter { !it.archived }
+
+    // Débito no tiene corte ni pago: no genera avisos de ciclo (sí puede tener presupuesto).
+    val cycles = cards.filter { it.ownerId == userId && !it.isDebit }.map { card ->
+        val current = repo.cycleEstimate(card.id, today)
+        // El pago que sigue a un corte reciente vive en el ciclo anterior.
+        val previous = current?.let { repo.cycleEstimate(card.id, it.cycleStart.minus(1, DateTimeUnit.DAY)) }
+        CardCycles(card, current, previous)
+    }
+    val budgets = cards.filter { it.monthlyBudget != null }
+        .map { CardMonthSpend(it, repo.cardMonthSpend(it.id, today)) }
+
+    // Un pago ya cubierto no se avisa: se descartan los avisos de pago de los ciclos liquidados.
+    val settled = repo.cycleStatuses(cards.filter { it.ownerId == userId && !it.isDebit }.map { it.id }, today)
+        .filterValues { it.isSettled }
+        .map { (cardId, status) -> status.dueAlertKey(cardId) }
+        .toSet()
+
+    // Presupuestos por categoría (individuales): el gasto y el presupuesto son de esta persona.
+    val budgetedSpends = repo.categoryMonthSpend(today).filter { it.budget != null }
+    val categorySpends = if (budgetedSpends.isEmpty()) emptyList() else {
+        val categoryById = repo.categories().associateBy { it.id }
+        budgetedSpends.mapNotNull { spend -> categoryById[spend.categoryId]?.let { CategoryMonthSpend(it, spend) } }
+    }
+
+    // Préstamos propios abiertos con 15+ días; si falla la consulta no se tumban los demás avisos.
+    val loanAlerts = runCatching {
+        val mine = repo.loans().filter { it.ownerId == userId }
+        loanReminders(buildLoanViews(mine, repo.loanRepayments()), today)
+    }.getOrDefault(emptyList())
+
+    return (upcomingAlerts(cycles, today) +
+        budgetAlerts(budgets) + budgetWarnings(budgets) + categoryBudgetAlerts(categorySpends) + loanAlerts)
+        .filterNot { it.key in settled }
 }

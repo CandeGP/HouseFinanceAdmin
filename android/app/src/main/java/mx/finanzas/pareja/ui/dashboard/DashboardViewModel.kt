@@ -11,6 +11,8 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import mx.finanzas.pareja.alerts.currentAlerts
+import mx.finanzas.pareja.domain.CycleAlert
 import mx.finanzas.pareja.data.CardCycleStatus
 import mx.finanzas.pareja.data.Category
 import mx.finanzas.pareja.data.FinanceRepository
@@ -68,6 +70,10 @@ data class DashboardUiState(
     val income: Double? = null,
     val allowance: Allowance? = null,
     val incomeError: String? = null,
+    /** Avisos para la campana; null mientras cargan o si no se pudieron calcular. */
+    val alerts: List<CycleAlert>? = null,
+    /** «Puedes gastar hoy» está oculto salvo que se active en Cuenta. */
+    val showAllowance: Boolean = false,
 )
 
 /** Último día de la 1ª quincena; del siguiente en adelante cuenta la 2ª. */
@@ -93,6 +99,8 @@ class DashboardViewModel(
     }
 
     fun load() {
+        loadAlerts()
+        loadPreferences()
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             try {
@@ -124,6 +132,34 @@ class DashboardViewModel(
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = userMessage(e)) }
+            }
+        }
+    }
+
+    /** También se llama al volver a Resumen, por si se cambió en Cuenta. */
+    fun loadPreferences() {
+        viewModelScope.launch {
+            try {
+                val show = repo.showAllowance()
+                _state.update { it.copy(showAllowance = show) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Se conserva lo que ya se veía.
+            }
+        }
+    }
+
+    /** Aparte, para no retrasar el Resumen: necesita sus propias consultas. */
+    private fun loadAlerts() {
+        viewModelScope.launch {
+            try {
+                val alerts = currentAlerts(repo, userId, today())
+                _state.update { it.copy(alerts = alerts) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Se conserva lo último que se calculó.
             }
         }
     }

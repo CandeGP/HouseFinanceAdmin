@@ -1,5 +1,14 @@
 package mx.finanzas.pareja.ui.dashboard
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
+import mx.finanzas.pareja.domain.AlertKind
+import mx.finanzas.pareja.domain.CycleAlert
 import mx.finanzas.pareja.ui.components.LocalDockInset
 import mx.finanzas.pareja.ui.components.LocalSolo
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +111,7 @@ fun DashboardScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(refreshKey) { if (refreshKey > 0) vm.load() }
+    LaunchedEffect(Unit) { vm.loadPreferences() }
     var openQuincena by remember { mutableStateOf<Pair<String, Quincena>?>(null) }
 
     openQuincena?.let { (title, quincena) ->
@@ -143,7 +153,10 @@ fun DashboardScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Resumen", style = MaterialTheme.typography.headlineMedium)
-            if (!solo) ScopeToggle(scope = state.scope, onChange = vm::setScope)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                AlertsBell(state.alerts) { kind -> if (kind == AlertKind.LOAN) onOpenLoans() else onAddCard() }
+                if (!solo) ScopeToggle(scope = state.scope, onChange = vm::setScope)
+            }
         }
         ErrorText(state.error, Modifier.padding(horizontal = 20.dp))
 
@@ -167,7 +180,7 @@ fun DashboardScreen(
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 16.dp + LocalDockInset.current),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                item { AllowanceCard(state.allowance, state.allowance != null, state.incomeError, vm::saveIncome) }
+                if (state.showAllowance) item { AllowanceCard(state.allowance, state.allowance != null, state.incomeError, vm::saveIncome) }
                 item {
                     QuincenaCards(state.quincenas, state.firstQuincenaActive) { title, quincena -> openQuincena = title to quincena }
                 }
@@ -185,6 +198,46 @@ fun DashboardScreen(
                         status = state.statuses[rank.view.card.id],
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Campana con los mismos avisos que llegan como notificación; el número es de avisos vigentes. */
+@Composable
+private fun AlertsBell(alerts: List<CycleAlert>?, onOpen: (AlertKind) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val count = alerts?.size ?: 0
+    Box {
+        IconButton(onClick = { open = true }) {
+            BadgedBox(badge = { if (count > 0) Badge { Text("$count") } }) {
+                Icon(Icons.Outlined.Notifications, contentDescription = if (count > 0) "Avisos ($count)" else "Avisos")
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.width(320.dp)) {
+            if (count == 0) {
+                Text(
+                    if (alerts == null) "Aún no hay avisos cargados." else "No tienes avisos.",
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            alerts.orEmpty().forEach { alert ->
+                DropdownMenuItem(
+                    text = {
+                        Column(Modifier.padding(vertical = 6.dp)) {
+                            Text(alert.title, fontWeight = FontWeight.Bold)
+                            Text(
+                                alert.text,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        onOpen(alert.kind)
+                    },
+                )
             }
         }
     }

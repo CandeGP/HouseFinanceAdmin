@@ -413,6 +413,13 @@ class FakeFinanceRepository : FinanceRepository {
         loanRepaymentList.removeAll { it.id == id }
     }
 
+    var allowanceShown = false
+    override suspend fun showAllowance() = allowanceShown
+    override suspend fun setShowAllowance(show: Boolean) {
+        failIfNeeded()
+        allowanceShown = show
+    }
+
     var income: Double? = null
     override suspend fun monthlyIncome() = income
     override suspend fun setMonthlyIncome(amount: Double) {

@@ -20,6 +20,35 @@ class AccountViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
+    private val _showAllowance = MutableStateFlow(false)
+    val showAllowance: StateFlow<Boolean> = _showAllowance.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            try {
+                _showAllowance.value = repo.showAllowance()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _message.value = userMessage(e)
+            }
+        }
+    }
+
+    fun setShowAllowance(show: Boolean) {
+        viewModelScope.launch {
+            _showAllowance.value = show
+            try {
+                repo.setShowAllowance(show)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _showAllowance.value = !show
+                _message.value = userMessage(e)
+            }
+        }
+    }
+
     fun createInvite() {
         viewModelScope.launch {
             try {

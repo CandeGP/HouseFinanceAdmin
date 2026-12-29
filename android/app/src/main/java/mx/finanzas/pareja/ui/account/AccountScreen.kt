@@ -1,5 +1,6 @@
 package mx.finanzas.pareja.ui.account
 
+import androidx.compose.material.icons.outlined.Settings
 import mx.finanzas.pareja.ui.components.LocalDockInset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -400,6 +401,7 @@ fun AccountScreen(
     onOpenTutorials: () -> Unit,
     onOpenFriends: () -> Unit,
     onOpenGoals: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val inviteCode by vm.inviteCode.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -421,6 +423,18 @@ fun AccountScreen(
             onInvite = vm::createInvite,
             onCopy = { clipboard.setText(AnnotatedString(it)) },
         )
+
+        GlassCard(Modifier.fillMaxWidth(), onClick = onOpenSettings) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Outlined.Settings, contentDescription = null)
+                Text("Configuración", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        }
 
         SectionLabel("APARIENCIA")
         AppearanceCard()
