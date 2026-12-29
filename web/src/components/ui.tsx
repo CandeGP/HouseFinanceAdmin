@@ -126,3 +126,12 @@ export const primaryButton =
   "rounded-full px-4 py-3 text-base font-semibold text-on-accent shadow-btn [background:var(--accent-grad)] disabled:opacity-50";
 export const fieldClass =
   "w-full rounded-2xl border border-line bg-card px-4 py-3.5 text-base text-ink outline-none placeholder:text-smoke focus:border-accent";
+
+export function Switch({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onClick}
+      className={`relative h-8 w-14 shrink-0 rounded-full border border-line ${on ? "bg-accent" : "bg-mist"}`}>
+      <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${on ? "left-7" : "left-0.5"}`} />
+    </button>
+  );
+}

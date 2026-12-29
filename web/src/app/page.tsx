@@ -136,6 +136,8 @@ export default function Resumen() {
   const [loans, setLoans] = useState<{ loans: Loan[]; repayments: Repayment[] }>({ loans: [], repayments: [] });
   const [open, setOpen] = useState<"first" | "second" | null>(null);
   const [income, setIncome] = useState<number | null>(null);
+  // «Puedes gastar hoy» está oculto salvo que se active en Cuenta.
+  const [showAllowance, setShowAllowance] = useState(false);
   const [rules, setRules] = useState<Rule[]>([]);
   // Lo que se aparta al mes para tus metas de ahorro; si la tabla no responde, no resta nada.
   const [reserve, setReserve] = useState(0);
@@ -144,6 +146,7 @@ export default function Resumen() {
     supabase.auth.getUser().then(({ data }) => {
       const value = Number(data.user?.user_metadata?.monthly_income);
       setIncome(value > 0 ? value : null);
+      setShowAllowance(data.user?.user_metadata?.show_allowance === true);
     });
   }, []);
 
@@ -252,7 +255,7 @@ export default function Resumen() {
       ) : null}
 
 
-      <section className="mt-4"><AllowanceCard income={income} spent={mySpent} committed={myCommitted + reserve} today={today} /></section>
+      {showAllowance ? <section className="mt-4"><AllowanceCard income={income} spent={mySpent} committed={myCommitted + reserve} today={today} /></section> : null}
 
       <section className="mt-4 grid gap-3 lg:grid-cols-2 lg:gap-6">
         {monthTotal > 0 ? <SpendCard month={monthLabel(month)} slices={slices} total={monthTotal} /> : null}

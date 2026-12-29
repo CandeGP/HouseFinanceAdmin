@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useFinance } from "@/components/Shell";
 import { InstallCard } from "@/components/InstallCard";
-import { Card, PageTitle } from "@/components/ui";
+import { Card, PageTitle, Switch } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { ThemePicker } from "@/components/ThemePicker";
 import { clearLock, enableLock, lockEnabled, lockSupported } from "@/lib/lock";
@@ -28,7 +28,6 @@ export default function Cuenta() {
   const [lockOn, setLockOn] = useState(false);
   const [lockAvailable, setLockAvailable] = useState(false);
   const [lockNote, setLockNote] = useState<string | null>(null);
-
   useEffect(() => {
     setLockOn(lockEnabled());
     lockSupported().then(setLockAvailable);
@@ -109,6 +108,16 @@ export default function Cuenta() {
         {notice ? <p className="mt-2 text-sm text-muted">{notice}</p> : null}
       </Card>
 
+      <Link href="/cuenta/configuracion" className="mt-4 block">
+        <Card className="flex min-h-14 items-center gap-3 !p-4 font-semibold">
+          <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2.8 2.8-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.3h-4v-.2a1.6 1.6 0 0 0-2.8-1.4l-.1.1-2.8-2.8.1-.1a1.6 1.6 0 0 0-1.1-2.7H3v-4h.2a1.6 1.6 0 0 0 1.4-2.8l-.1-.1 2.8-2.8.1.1a1.6 1.6 0 0 0 2.7-1.1V3h4v.2a1.6 1.6 0 0 0 2.7 1.1l.1-.1 2.8 2.8-.1.1a1.6 1.6 0 0 0 1.1 2.7h.3v4h-.2a1.6 1.6 0 0 0-1.4 1.2z" />
+          </svg>
+          <span className="flex-1">Configuración</span>
+          <span aria-hidden className="text-muted">›</span>
+        </Card>
+      </Link>
+
       <h2 className={section}>APARIENCIA</h2>
       <ThemePicker />
 
@@ -127,10 +136,7 @@ export default function Cuenta() {
                 <span className="block font-semibold">Bloqueo con Face ID o huella</span>
                 <span className="block text-sm text-muted">Se pide al abrir y al volver tras un minuto fuera. Solo en este dispositivo.</span>
               </span>
-              <button role="switch" aria-checked={lockOn} aria-label="Bloqueo con Face ID o huella" onClick={toggleLock}
-                className={`relative h-8 w-14 shrink-0 rounded-full border border-line ${lockOn ? "bg-accent" : "bg-mist"}`}>
-                <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${lockOn ? "left-7" : "left-0.5"}`} />
-              </button>
+              <Switch label="Bloqueo con Face ID o huella" on={lockOn} onClick={toggleLock} />
             </div>
             {lockNote ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{lockNote}</p> : null}
           </Card>
